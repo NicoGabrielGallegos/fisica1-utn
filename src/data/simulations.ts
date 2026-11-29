@@ -22,7 +22,7 @@ export const simulations: Simulation[] = [
     sectionId: 'fluidos-y-periodico',
     title: 'Presión hidrostática',
     description: 'Un estanque de forma libre: mové un punto dentro del líquido y mirá la presión manométrica y absoluta.',
-    available: false,
+    available: true,
     formulaIds: ['presion', 'presion-hidrostatica'],
   },
   {

@@ -1,14 +1,15 @@
 import { useState } from 'react'
-import { BlockMath, InlineMath } from 'react-katex'
-import EditorRango, { type RangoSlider } from '../../../components/controles/EditorRango'
-import NumberField from '../../../components/controles/NumberField'
+import { InlineMath } from 'react-katex'
+import { type RangoSlider } from '../../../components/controles/EditorRango'
 import Slider from '../../../components/controles/Slider'
+import PasosFormula from '../../../components/PasosFormula'
+import SliderConfigurable from '../../../components/controles/SliderConfigurable'
 import UnitSelect from '../../../components/controles/UnitSelect'
 import type { Marco } from '../../../components/escena/contexto'
 import CuerpoGeometrico from '../../../components/escena/CuerpoGeometrico'
 import Escena, { Suelo } from '../../../components/escena/Escena'
 import { extensionDe } from '../../../components/escena/proyeccion'
-import { IconoCandado, IconoEngranaje } from '../../../components/iconos'
+import { IconoCandado } from '../../../components/iconos'
 import {
   cambiarDensidad,
   cambiarDimension,
@@ -31,7 +32,7 @@ import {
   type TipoSolido,
 } from '../../../lib/fluidos/solidos'
 import { numeroLatex } from '../../../lib/formato'
-import { fromSI, toSI, unitToLatex } from '../../../lib/units'
+import { fromSI, unitToLatex } from '../../../lib/units'
 import LecturaMagnitudes, { TextoAjuste } from './LecturaMagnitudes'
 import { MAGNITUDES, ORDEN_MAGNITUDES } from './magnitudesDensidad'
 
@@ -101,28 +102,6 @@ function TarjetaMagnitud({
   )
 }
 
-function PasosFormula({ formula, reemplazo, resultado }: { formula: string; reemplazo: string; resultado: string }) {
-  return (
-    <div className="space-y-3">
-      <div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">Fórmula</p>
-        <div className="mt-1 text-neutral-700 dark:text-neutral-300">
-          <BlockMath math={formula} />
-        </div>
-      </div>
-      <div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">Reemplazando los valores</p>
-        <div className="mt-1 overflow-x-auto text-neutral-700 dark:text-neutral-300">
-          <BlockMath math={reemplazo} />
-        </div>
-      </div>
-      <div className="text-xl font-semibold text-sky-700 dark:text-sky-300">
-        <BlockMath math={resultado} />
-      </div>
-    </div>
-  )
-}
-
 export default function DensidadSimulation() {
   const [cuerpo, setCuerpo] = useState<Cuerpo>(() => ({ solido: solidoConVolumen('cubo', 0.001), masa: 2.7 }))
   const [fija, setFija] = useState<Magnitud>('densidad')
@@ -136,8 +115,6 @@ export default function DensidadSimulation() {
   })
   /** Custom slider range per dimension id (shared across shapes: 'r', 'h', 'a'…). */
   const [rangos, setRangos] = useState<Record<string, RangoSlider>>({})
-  /** Dimension whose slider settings are open, if any. */
-  const [configurando, setConfigurando] = useState<string | null>(null)
   const rangoDe = (id: string) => rangos[id] ?? RANGO_DIMENSION
 
   const volumen = volumenDe(cuerpo.solido)
@@ -217,54 +194,24 @@ export default function DensidadSimulation() {
         </div>
         <div className="mt-2 space-y-3">
           {defSolido.dimensiones.map((dim) => (
-            <div key={dim.id}>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-expanded={configurando === dim.id}
-                  aria-label={`Configurar el slider de ${dim.nombre.toLowerCase()}`}
-                  title="Configurar mínimo, máximo y paso"
-                  onClick={() => setConfigurando(configurando === dim.id ? null : dim.id)}
-                  className={`rounded p-0.5 transition hover:text-sky-600 dark:hover:text-sky-400 ${
-                    configurando === dim.id ? 'text-sky-600 dark:text-sky-400' : 'text-neutral-400 dark:text-neutral-500'
-                  }`}
-                >
-                  <IconoEngranaje className="h-3.5 w-3.5" />
-                </button>
-                <span className="text-sm text-neutral-700 dark:text-neutral-300">
+            <SliderConfigurable
+              key={dim.id}
+              etiqueta={
+                <>
                   {dim.nombre} (<InlineMath math={dim.simbolo} />)
-                </span>
-              </div>
-              {configurando === dim.id && (
-                <EditorRango
-                  rango={rangoDe(dim.id)}
-                  limites={LIMITES.dimension}
-                  kind="length"
-                  unidad={unidades.longitud}
-                  onCambiar={(rango) => setRangos({ ...rangos, [dim.id]: rango })}
-                  onRestablecer={() => setRangos({ ...rangos, [dim.id]: RANGO_DIMENSION })}
-                />
-              )}
-              <div className="mt-1 flex items-center gap-2">
-                <Slider
-                  value={cuerpo.solido.dims[dim.id]}
-                  min={rangoDe(dim.id).min}
-                  max={rangoDe(dim.id).max}
-                  paso={rangoDe(dim.id).paso}
-                  disabled={fija === 'volumen'}
-                  onChange={(v) => cambiarMedida(dim.id, v)}
-                  ariaLabel={dim.nombre}
-                />
-                <div className="w-24 shrink-0">
-                  <NumberField
-                    value={fromSI(cuerpo.solido.dims[dim.id], unidades.longitud, 'length')}
-                    onChange={(v) => cambiarMedida(dim.id, toSI(v, unidades.longitud, 'length'))}
-                    disabled={fija === 'volumen'}
-                    ariaLabel={`${dim.nombre} en ${unidades.longitud}`}
-                  />
-                </div>
-              </div>
-            </div>
+                </>
+              }
+              nombre={dim.nombre}
+              valor={cuerpo.solido.dims[dim.id]}
+              rango={rangoDe(dim.id)}
+              rangoPorDefecto={RANGO_DIMENSION}
+              limites={LIMITES.dimension}
+              kind="length"
+              unidad={unidades.longitud}
+              onRango={(rango) => setRangos({ ...rangos, [dim.id]: rango })}
+              onCambiar={(v) => cambiarMedida(dim.id, v)}
+              disabled={fija === 'volumen'}
+            />
           ))}
           {fija === 'volumen' && (
             <p className="text-xs text-neutral-500 dark:text-neutral-400">

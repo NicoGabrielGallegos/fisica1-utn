@@ -54,6 +54,7 @@ export default function Escena({
   ariaLabel,
   panel,
   superpuesto,
+  ayuda,
   children,
 }: {
   /** Region that auto-framing keeps in view, in metres. */
@@ -71,6 +72,8 @@ export default function Escena({
    * isn't clipped by the scene's frame, so popovers can overflow it.
    */
   superpuesto?: ReactNode
+  /** Extra hint appended to the line under the scene (e.g. drag shortcuts). */
+  ayuda?: string
   children: ReactNode
 }) {
   const svgRef = useRef<SVGSVGElement>(null)
@@ -118,6 +121,17 @@ export default function Escena({
   )
 
   useEffect(() => detenerAnimacion, [detenerAnimacion])
+
+  // A pan in progress ends if the window loses focus (the pointer release would never arrive).
+  useEffect(() => {
+    if (!arrastrando) return
+    const alPerderFoco = () => {
+      arrastreRef.current = null
+      setArrastrando(false)
+    }
+    window.addEventListener('blur', alPerderFoco)
+    return () => window.removeEventListener('blur', alPerderFoco)
+  }, [arrastrando])
 
   useLayoutEffect(() => {
     const lienzo = lienzoRef.current
@@ -183,9 +197,11 @@ export default function Escena({
   const alto = ANCHO * proporcion
   const px = (x: number) => (x - marco.xMin) * escala
   const py = (y: number) => (marco.yMax - y) * escala
+  const paso = pasoDeGrilla(vista.ancho)
   const api: EscenaApi = {
     marco,
     escala,
+    paso,
     px,
     py,
     ruta: (puntos, cerrada = false) =>
@@ -198,7 +214,6 @@ export default function Escena({
       return [marco.xMin + p.x / escala, marco.yMax - p.y / escala]
     },
   }
-  const paso = pasoDeGrilla(vista.ancho)
 
   return (
     <div>
@@ -249,6 +264,10 @@ export default function Escena({
                 arrastreRef.current = null
                 setArrastrando(false)
               }}
+              onLostPointerCapture={() => {
+                arrastreRef.current = null
+                setArrastrando(false)
+              }}
             >
               <EscenaContext.Provider value={api}>
                 <Cuadricula paso={paso} />
@@ -282,6 +301,7 @@ export default function Escena({
       </div>
       <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
         Arrastrá con el mouse para moverte por la escena · Ruedita para acercar o alejar
+        {ayuda && ` · ${ayuda}`}
       </p>
     </div>
   )
@@ -387,6 +407,7 @@ export function EtiquetaMath({
   dx = 0,
   dy = 0,
   ancla = 'centro',
+  fondo = false,
 }: {
   x: number
   y: number
@@ -394,6 +415,8 @@ export function EtiquetaMath({
   dx?: number
   dy?: number
   ancla?: 'centro' | 'izq' | 'der'
+  /** Translucent background, for labels that may sit over lines or walls. */
+  fondo?: boolean
 }) {
   const { px, py } = useEscena()
   const ancho = 160
@@ -411,7 +434,9 @@ export function EtiquetaMath({
       <div
         className={`flex h-full w-full items-center ${justify} text-sm whitespace-nowrap text-neutral-800 dark:text-neutral-200`}
       >
-        <InlineMath math={math} />
+        <span className={fondo ? 'rounded bg-white/80 px-1 dark:bg-neutral-950/80' : undefined}>
+          <InlineMath math={math} />
+        </span>
       </div>
     </foreignObject>
   )

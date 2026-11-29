@@ -13,6 +13,8 @@ export interface EscenaApi {
   marco: Marco
   /** SVG units per metre. */
   escala: number
+  /** Step of the grid currently shown, m (for snapping). */
+  paso: number
   px: (x: number) => number
   py: (y: number) => number
   /** SVG path data for a polyline/polygon given in world coordinates. */

@@ -13,6 +13,27 @@ export interface Entorno {
 /** Earth at sea level. g = 9.81 matches the course's Pe(H₂O) = 9810 N/m³. */
 export const ENTORNO_TIERRA: Entorno = { g: 9.81, pAtm: 101325 }
 
+export interface Preset {
+  id: string
+  nombre: string
+  valor: number
+}
+
+/** Surface gravity, m/s². */
+export const GRAVEDADES: Preset[] = [
+  { id: 'tierra', nombre: 'Tierra', valor: 9.81 },
+  { id: 'luna', nombre: 'Luna', valor: 1.62 },
+  { id: 'marte', nombre: 'Marte', valor: 3.71 },
+  { id: 'jupiter', nombre: 'Júpiter', valor: 24.79 },
+]
+
+/** Atmospheric pressure, Pa. */
+export const PRESIONES_ATMOSFERICAS: Preset[] = [
+  { id: 'nivel-del-mar', nombre: 'Nivel del mar', valor: 101325 },
+  { id: 'everest', nombre: 'Cima del Everest', valor: 33700 },
+  { id: 'marte', nombre: 'Superficie de Marte', valor: 610 },
+]
+
 export interface Material {
   id: string
   nombre: string
