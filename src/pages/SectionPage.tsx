@@ -5,6 +5,35 @@ import PageContainer from '../components/PageContainer'
 import { calculatorsForSection } from '../data/calculators'
 import { formulasForSection } from '../data/formulas'
 import { sections } from '../data/sections'
+import { simulationsForSection } from '../data/simulations'
+
+interface CardItem {
+  id: string
+  title: string
+  description: string
+  available: boolean
+  to: string
+}
+
+function CardGrid({ items }: { items: CardItem[] }) {
+  return (
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      {items.map((item) => (
+        <Link
+          key={item.id}
+          to={item.to}
+          className="rounded-lg border border-neutral-200 p-4 transition hover:border-neutral-400 hover:shadow-md dark:border-neutral-700 dark:hover:border-neutral-500"
+        >
+          <h3 className="font-medium text-neutral-900 dark:text-neutral-100">
+            {item.title}
+            {!item.available && <span className="ml-2 text-xs font-normal text-neutral-400">(en construcción)</span>}
+          </h3>
+          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{item.description}</p>
+        </Link>
+      ))}
+    </div>
+  )
+}
 
 export default function SectionPage() {
   const { sectionId } = useParams<{ sectionId: string }>()
@@ -21,6 +50,7 @@ export default function SectionPage() {
     )
   }
 
+  const simulations = simulationsForSection(section.id)
   const calculators = calculatorsForSection(section.id)
   const formulas = formulasForSection(section.id)
 
@@ -36,32 +66,39 @@ export default function SectionPage() {
       </h1>
       <p className="mt-2 text-neutral-600 dark:text-neutral-400">{section.description}</p>
 
-      {/* 1. Calculadoras específicas */}
-      <section className="mt-10">
-        <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Calculadoras</h2>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-          Elegí el tipo de problema que querés resolver.
-        </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {calculators.map((calculator) => (
-            <Link
-              key={calculator.id}
-              to={`/${section.id}/calculadora/${calculator.id}`}
-              className="rounded-lg border border-neutral-200 p-4 transition hover:border-neutral-400 hover:shadow-md dark:border-neutral-700 dark:hover:border-neutral-500"
-            >
-              <h3 className="font-medium text-neutral-900 dark:text-neutral-100">
-                {calculator.title}
-                {!calculator.available && (
-                  <span className="ml-2 text-xs font-normal text-neutral-400">(en construcción)</span>
-                )}
-              </h3>
-              <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{calculator.description}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
+      {/* 1. Simulaciones interactivas */}
+      {simulations.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Simulaciones</h2>
+          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+            Escenas interactivas para explorar cómo se relacionan las magnitudes.
+          </p>
+          <CardGrid
+            items={simulations.map((simulation) => ({
+              ...simulation,
+              to: `/${section.id}/simulacion/${simulation.id}`,
+            }))}
+          />
+        </section>
+      )}
 
-      {/* 2. Fórmulas del módulo */}
+      {/* 2. Calculadoras específicas (to be folded into simulations over time) */}
+      {calculators.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Calculadoras</h2>
+          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+            Elegí el tipo de problema que querés resolver.
+          </p>
+          <CardGrid
+            items={calculators.map((calculator) => ({
+              ...calculator,
+              to: `/${section.id}/calculadora/${calculator.id}`,
+            }))}
+          />
+        </section>
+      )}
+
+      {/* 3. Fórmulas del módulo */}
       <section className="mt-10">
         <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Fórmulas</h2>
         <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
@@ -91,7 +128,7 @@ export default function SectionPage() {
         </div>
       </section>
 
-      {/* 3. Calculadora general */}
+      {/* 4. Calculadora general */}
       <section className="mt-10">
         <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Calculadora general</h2>
         <Link

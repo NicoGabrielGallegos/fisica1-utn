@@ -56,6 +56,46 @@ export const formulas: Formula[] = [
     description: 'Componente vertical de la posición en un tiro oblicuo (MRUV bajo la gravedad).',
     derivationAvailable: false,
   },
+  {
+    id: 'densidad',
+    sectionId: 'fluidos-y-periodico',
+    name: 'Densidad',
+    latex: '\\rho = \\dfrac{m}{V}',
+    description: 'Masa por unidad de volumen de un cuerpo o sustancia.',
+    derivationAvailable: false,
+  },
+  {
+    id: 'presion',
+    sectionId: 'fluidos-y-periodico',
+    name: 'Presión',
+    latex: 'P = \\dfrac{F}{A}',
+    description: 'Fuerza perpendicular aplicada por unidad de área.',
+    derivationAvailable: false,
+  },
+  {
+    id: 'presion-hidrostatica',
+    sectionId: 'fluidos-y-periodico',
+    name: 'Presión hidrostática',
+    latex: 'P = P_{\\text{atm}} + \\rho \\cdot g \\cdot h',
+    description: 'Presión absoluta a cierta profundidad dentro de un líquido en reposo.',
+    derivationAvailable: false,
+  },
+  {
+    id: 'principio-de-pascal',
+    sectionId: 'fluidos-y-periodico',
+    name: 'Principio de Pascal',
+    latex: '\\dfrac{F_1}{A_1} = \\dfrac{F_2}{A_2}',
+    description: 'Una presión aplicada a un fluido encerrado se transmite igual a todos sus puntos.',
+    derivationAvailable: false,
+  },
+  {
+    id: 'empuje',
+    sectionId: 'fluidos-y-periodico',
+    name: 'Empuje (principio de Arquímedes)',
+    latex: 'E = \\rho_{L} \\cdot g \\cdot V_{s}',
+    description: 'Fuerza hacia arriba que un líquido ejerce sobre la parte sumergida de un cuerpo.',
+    derivationAvailable: false,
+  },
 ]
 
 export function formulasForSection(sectionId: string): Formula[] {

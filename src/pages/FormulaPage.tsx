@@ -8,6 +8,7 @@ import { calculatorsForSection } from '../data/calculators'
 import { derivationFor } from '../data/derivations'
 import { formulas } from '../data/formulas'
 import { sections } from '../data/sections'
+import { simulationsForSection } from '../data/simulations'
 
 function DerivationBody({ component: Component }: { component?: ComponentType }) {
   if (!Component) {
@@ -51,7 +52,11 @@ export default function FormulaPage() {
           max-w-4xl wrapper below) instead of the whole row being centered as
           one block. */}
       <div className="mt-6 flex flex-col gap-8 md:flex-row md:items-start">
-        <CalculatorDrawer sectionId={section.id} calculators={sectionCalculators} />
+        <CalculatorDrawer
+          sectionId={section.id}
+          simulations={simulationsForSection(section.id)}
+          calculators={sectionCalculators}
+        />
 
         <div className="flex min-w-0 flex-1 justify-center">
           <div className="w-full max-w-4xl">

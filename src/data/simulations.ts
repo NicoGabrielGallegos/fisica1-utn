@@ -1,0 +1,56 @@
+export interface Simulation {
+  id: string
+  sectionId: string
+  title: string
+  description: string
+  available: boolean
+  /** ids of formulas (from data/formulas.ts) the simulation illustrates */
+  formulaIds: string[]
+}
+
+export const simulations: Simulation[] = [
+  {
+    id: 'densidad',
+    sectionId: 'fluidos-y-periodico',
+    title: 'Densidad',
+    description: 'Un cuerpo geométrico con masa, volumen y densidad: fijá una y mirá cómo se relacionan las otras dos.',
+    available: true,
+    formulaIds: ['densidad'],
+  },
+  {
+    id: 'presion-hidrostatica',
+    sectionId: 'fluidos-y-periodico',
+    title: 'Presión hidrostática',
+    description: 'Un estanque de forma libre: mové un punto dentro del líquido y mirá la presión manométrica y absoluta.',
+    available: false,
+    formulaIds: ['presion', 'presion-hidrostatica'],
+  },
+  {
+    id: 'vasos-comunicantes',
+    sectionId: 'fluidos-y-periodico',
+    title: 'Vasos comunicantes',
+    description: 'Tubos conectados de distintas formas: el líquido sube a la misma altura en todos.',
+    available: false,
+    formulaIds: ['presion-hidrostatica'],
+  },
+  {
+    id: 'principio-de-pascal',
+    sectionId: 'fluidos-y-periodico',
+    title: 'Principio de Pascal',
+    description: 'Varios tubos con pistones conectados: cómo se transmite una fuerza aplicada sobre uno de ellos.',
+    available: false,
+    formulaIds: ['presion', 'principio-de-pascal'],
+  },
+  {
+    id: 'empuje',
+    sectionId: 'fluidos-y-periodico',
+    title: 'Empuje hidrostático',
+    description: 'Un estanque con objetos sueltos o apilados: cuánto se sumerge cada uno y cuánto sube el nivel.',
+    available: false,
+    formulaIds: ['densidad', 'empuje'],
+  },
+]
+
+export function simulationsForSection(sectionId: string): Simulation[] {
+  return simulations.filter((simulation) => simulation.sectionId === sectionId)
+}

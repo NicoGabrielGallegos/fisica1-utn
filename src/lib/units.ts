@@ -1,6 +1,16 @@
 import { unit } from 'mathjs'
 
-export type UnitKind = 'length' | 'time' | 'speed' | 'acceleration'
+export type UnitKind =
+  | 'length'
+  | 'time'
+  | 'speed'
+  | 'acceleration'
+  | 'mass'
+  | 'area'
+  | 'volume'
+  | 'density'
+  | 'force'
+  | 'pressure'
 
 /** The base SI unit used internally for every calculation, per unit kind. */
 export const SI_UNIT: Record<UnitKind, string> = {
@@ -8,6 +18,12 @@ export const SI_UNIT: Record<UnitKind, string> = {
   time: 's',
   speed: 'm/s',
   acceleration: 'm/s^2',
+  mass: 'kg',
+  area: 'm^2',
+  volume: 'm^3',
+  density: 'kg/m^3',
+  force: 'N',
+  pressure: 'Pa',
 }
 
 /** Units offered to the user for each kind, in ascending order. */
@@ -16,6 +32,12 @@ export const UNIT_OPTIONS: Record<UnitKind, string[]> = {
   time: ['ms', 's', 'min', 'h'],
   speed: ['cm/s', 'm/s', 'km/h'],
   acceleration: ['cm/s^2', 'm/s^2'],
+  mass: ['g', 'kg'],
+  area: ['cm^2', 'm^2'],
+  volume: ['cm^3', 'L', 'm^3'],
+  density: ['kg/m^3', 'kg/L', 'g/cm^3'],
+  force: ['N', 'kN'],
+  pressure: ['Pa', 'kPa', 'bar', 'atm', 'mmHg'],
 }
 
 /** Which unit kind each field (across MRU, MRUV, etc.) is measured in. */

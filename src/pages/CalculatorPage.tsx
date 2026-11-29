@@ -7,6 +7,7 @@ import { calculatorComponentFor } from '../data/calculatorComponents'
 import { calculators, calculatorsForSection } from '../data/calculators'
 import { formulas } from '../data/formulas'
 import { sections } from '../data/sections'
+import { simulationsForSection } from '../data/simulations'
 
 function CalculatorBody({ component: Component }: { component?: ComponentType }) {
   if (!Component) {
@@ -58,6 +59,7 @@ export default function CalculatorPage() {
         <CalculatorDrawer
           sectionId={section.id}
           activeCalculatorId={calculator.id}
+          simulations={simulationsForSection(section.id)}
           calculators={siblingCalculators}
           formulas={calculatorFormulas}
         />

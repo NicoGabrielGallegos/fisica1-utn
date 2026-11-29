@@ -10,7 +10,7 @@ export interface NiceScale {
  * the nearest 1, 2, or 5 times a power of ten (so steps read as 0.1, 0.2, 0.5,
  * 1, 2, 5, 10, 20, 50... regardless of the data's magnitude).
  */
-function niceNumber(range: number, round: boolean): number {
+export function niceNumber(range: number, round: boolean): number {
   if (range <= 0) return 1
 
   const exponent = Math.floor(Math.log10(range))
