@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { InlineMath } from 'react-katex'
 import { IconoLocalizar } from '../iconos'
 import {
@@ -11,6 +20,7 @@ import {
   marcoDe,
   pasoDeGrilla,
   unidadDeRegla,
+  type Anclaje,
   type Vista,
 } from './camara'
 import { EscenaContext, useEscena, type EscenaApi, type Marco } from './contexto'
@@ -51,10 +61,13 @@ interface Arrastre {
 export default function Escena({
   contenido,
   proporcionMinima = 0.6,
+  proporcionMaxima = 0.85,
+  anclaje = 'abajo',
   ariaLabel,
   panel,
   superpuesto,
   ayuda,
+  onFondo,
   children,
 }: {
   /** Region that auto-framing keeps in view, in metres. */
@@ -64,6 +77,13 @@ export default function Escena({
    * taller panel the scene stretches to the panel's height instead.
    */
   proporcionMinima?: number
+  /**
+   * Height / width of the scene next to its panel on wide screens; the panel
+   * gets exactly that height and scrolls if its contents are longer.
+   */
+  proporcionMaxima?: number
+  /** Whether auto-framing rests the content on the bottom edge or centers it. */
+  anclaje?: Anclaje
   ariaLabel: string
   /** Controls shown next to the scene (below it on small screens). */
   panel?: ReactNode
@@ -74,13 +94,16 @@ export default function Escena({
   superpuesto?: ReactNode
   /** Extra hint appended to the line under the scene (e.g. drag shortcuts). */
   ayuda?: string
+  /** Click on the scene's background (not on any draggable element), e.g. to deselect. */
+  onFondo?: () => void
   children: ReactNode
 }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const lienzoRef = useRef<HTMLDivElement>(null)
   // Actual height / width of the drawing area, so the viewBox always fills it.
   const [proporcion, setProporcion] = useState(proporcionMinima)
-  const [vista, setVista] = useState(() => encuadrar(null, contenido, proporcionMinima))
+  const [anchoLienzo, setAnchoLienzo] = useState(0)
+  const [vista, setVista] = useState(() => encuadrar(null, contenido, proporcionMinima, anclaje))
   const [manual, setManual] = useState(false)
   const [arrastrando, setArrastrando] = useState(false)
   const vistaRef = useRef(vista)
@@ -138,7 +161,10 @@ export default function Escena({
     if (!lienzo) return
     const medir = () => {
       const { width, height } = lienzo.getBoundingClientRect()
-      if (width > 0 && height > 0) setProporcion(height / width)
+      if (width > 0 && height > 0) {
+        setProporcion(height / width)
+        setAnchoLienzo(width)
+      }
     }
     medir()
     const observador = new ResizeObserver(medir)
@@ -149,8 +175,8 @@ export default function Escena({
   // Auto-framing: follow the content whenever it changes, unless the user took over.
   const { xMin, xMax, yMin, yMax } = contenido
   useEffect(() => {
-    if (!manual) animarHacia(encuadrar(objetivoRef.current, { xMin, xMax, yMin, yMax }, proporcion))
-  }, [xMin, xMax, yMin, yMax, proporcion, manual, animarHacia])
+    if (!manual) animarHacia(encuadrar(objetivoRef.current, { xMin, xMax, yMin, yMax }, proporcion, anclaje))
+  }, [xMin, xMax, yMin, yMax, proporcion, anclaje, manual, animarHacia])
 
   const pasarAManual = useCallback(
     (v: Vista) => {
@@ -164,7 +190,7 @@ export default function Escena({
 
   function reencuadrar() {
     setManual(false)
-    animarHacia(encuadrar(null, contenido, proporcion))
+    animarHacia(encuadrar(null, contenido, proporcion, anclaje))
   }
 
   // Wheel zoom around the cursor. Registered by hand because React's wheel
@@ -218,9 +244,20 @@ export default function Escena({
   return (
     <div>
       <div className="flex flex-col lg:flex-row">
-        {/* The aspect ratio sets the height on its own; next to a taller panel
-            the row stretches this box instead and the SVG fills it. */}
-        <div ref={lienzoRef} className="relative min-w-0 flex-1" style={{ aspectRatio: 1 / proporcionMinima }}>
+        {/* The scene's height is fixed by its aspect ratio, so it doesn't jump as
+            the panel's contents change: on wide screens it's the panel's maximum
+            height (the panel scrolls past it); below that the panel goes under
+            the scene and the scene uses its own minimum ratio. */}
+        <div
+          ref={lienzoRef}
+          className={`relative min-w-0 flex-1 aspect-(--aspecto) ${panel ? 'lg:aspect-(--aspecto-con-panel)' : ''}`}
+          style={
+            {
+              '--aspecto': `${1 / proporcionMinima}`,
+              '--aspecto-con-panel': `${1 / proporcionMaxima}`,
+            } as CSSProperties
+          }
+        >
           <div
             className={`absolute inset-0 overflow-hidden ${panel ? 'rounded-t-md lg:rounded-tr-none lg:rounded-l-md' : 'rounded-md'}`}
           >
@@ -257,6 +294,7 @@ export default function Escena({
                 })
               }}
               onPointerUp={() => {
+                if (arrastreRef.current && !arrastreRef.current.movido) onFondo?.()
                 arrastreRef.current = null
                 setArrastrando(false)
               }}
@@ -294,7 +332,10 @@ export default function Escena({
           )}
         </div>
         {panel && (
-          <div className="border-t border-neutral-200 p-4 lg:w-72 lg:shrink-0 lg:border-t-0 lg:border-l dark:border-neutral-800">
+          <div
+            className="border-t border-neutral-200 p-4 lg:max-h-(--alto-maximo) lg:w-72 lg:shrink-0 lg:overflow-y-auto lg:border-t-0 lg:border-l dark:border-neutral-800"
+            style={{ '--alto-maximo': anchoLienzo > 0 ? `${anchoLienzo * proporcionMaxima}px` : 'none' } as CSSProperties}
+          >
             {panel}
           </div>
         )}

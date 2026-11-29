@@ -24,6 +24,7 @@ export default function EditorRango({
   unidad,
   onCambiar,
   onRestablecer,
+  permitirNegativos = false,
 }: {
   rango: RangoSlider
   limites: readonly [number, number]
@@ -31,6 +32,7 @@ export default function EditorRango({
   unidad: string
   onCambiar: (rango: RangoSlider) => void
   onRestablecer: () => void
+  permitirNegativos?: boolean
 }) {
   const [error, setError] = useState<string | null>(null)
   const unidadTex = unitToLatex(unidad)
@@ -68,6 +70,7 @@ export default function EditorRango({
                 value={fromSI(rango[id], unidad, kind)}
                 onChange={(v) => intentar(id, v)}
                 ariaLabel={`${nombre} del slider en ${unidad}`}
+                permitirNegativos={permitirNegativos && id !== 'paso'}
               />
             </div>
           </label>

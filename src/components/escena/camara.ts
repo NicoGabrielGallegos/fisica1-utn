@@ -39,11 +39,14 @@ export function marcoDe(vista: Vista, proporcion: number): Marco {
   }
 }
 
+/** Where framed content sits vertically: on the bottom (like an object on the ground) or centered. */
+export type Anclaje = 'abajo' | 'centro'
+
 /**
  * The view that should show `contenido`, starting from the current one
  * (`actual`), or framed from scratch when there is none.
  */
-export function encuadrar(actual: Vista | null, contenido: Marco, proporcion: number): Vista {
+export function encuadrar(actual: Vista | null, contenido: Marco, proporcion: number, anclaje: Anclaje = 'abajo'): Vista {
   const anchoContenido = contenido.xMax - contenido.xMin
   const altoContenido = contenido.yMax - contenido.yMin
   const altoUtil = proporcion - MARGEN_INFERIOR - MARGEN_SUPERIOR
@@ -57,7 +60,11 @@ export function encuadrar(actual: Vista | null, contenido: Marco, proporcion: nu
 
   return {
     cx: (contenido.xMin + contenido.xMax) / 2,
-    yMin: contenido.yMin - MARGEN_INFERIOR * ancho,
+    // Centered content still keeps at least the bottom margin free.
+    yMin:
+      anclaje === 'centro'
+        ? Math.min(contenido.yMin - MARGEN_INFERIOR * ancho, (contenido.yMin + contenido.yMax) / 2 - (ancho * proporcion) / 2)
+        : contenido.yMin - MARGEN_INFERIOR * ancho,
     ancho,
   }
 }

@@ -23,6 +23,7 @@ export default function SliderConfigurable({
   onCambiar,
   disabled = false,
   conCampo = true,
+  permitirNegativos = false,
 }: {
   /** Label contents (may include KaTeX). */
   etiqueta: ReactNode
@@ -39,6 +40,8 @@ export default function SliderConfigurable({
   onCambiar: (valorSI: number) => void
   disabled?: boolean
   conCampo?: boolean
+  /** For values that can be zero or negative (positions). */
+  permitirNegativos?: boolean
 }) {
   const [configurando, setConfigurando] = useState(false)
 
@@ -67,6 +70,7 @@ export default function SliderConfigurable({
           unidad={unidad}
           onCambiar={onRango}
           onRestablecer={() => onRango(rangoPorDefecto)}
+          permitirNegativos={permitirNegativos}
         />
       )}
       <div className="mt-1 flex items-center gap-2">
@@ -86,6 +90,7 @@ export default function SliderConfigurable({
               onChange={(v) => onCambiar(toSI(v, unidad, kind))}
               disabled={disabled}
               ariaLabel={`${nombre} en ${unidad}`}
+              permitirNegativos={permitirNegativos}
             />
           </div>
         )}

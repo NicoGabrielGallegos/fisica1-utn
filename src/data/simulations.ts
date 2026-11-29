@@ -29,8 +29,8 @@ export const simulations: Simulation[] = [
     id: 'vasos-comunicantes',
     sectionId: 'fluidos-y-periodico',
     title: 'Vasos comunicantes',
-    description: 'Tubos conectados de distintas formas: el líquido sube a la misma altura en todos.',
-    available: false,
+    description: 'Tubos de distintas formas conectados por la base: con un líquido sube a la misma altura en todos; con otro líquido en un tubo, los niveles se desacomodan.',
+    available: true,
     formulaIds: ['presion-hidrostatica'],
   },
   {

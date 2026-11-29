@@ -14,12 +14,15 @@ export default function NumberField({
   ariaLabel,
   disabled = false,
   autoFocus = false,
+  permitirNegativos = false,
 }: {
   value: number
   onChange: (value: number) => void
   ariaLabel: string
   disabled?: boolean
   autoFocus?: boolean
+  /** Accept zero and negative values (e.g. positions); otherwise only positive ones. */
+  permitirNegativos?: boolean
 }) {
   const [borrador, setBorrador] = useState<string | null>(null)
 
@@ -27,7 +30,7 @@ export default function NumberField({
     <input
       type="number"
       step="any"
-      min={0}
+      min={permitirNegativos ? undefined : 0}
       value={borrador ?? formatearSignificativas(value)}
       disabled={disabled}
       autoFocus={autoFocus}
@@ -40,7 +43,7 @@ export default function NumberField({
       onChange={(e) => {
         setBorrador(e.target.value)
         const parsed = Number.parseFloat(e.target.value)
-        if (Number.isFinite(parsed) && parsed > 0) onChange(parsed)
+        if (Number.isFinite(parsed) && (permitirNegativos || parsed > 0)) onChange(parsed)
       }}
       className="w-full min-w-0 rounded-md border border-neutral-300 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-600 dark:bg-neutral-900"
     />

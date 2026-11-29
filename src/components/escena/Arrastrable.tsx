@@ -17,6 +17,9 @@ interface Arrastre {
   /** Pointer and element positions the movement is measured from. */
   punteroBase: Punto
   objetoBase: Punto
+  /** Where the drag started, to go back to when Alt is let go. */
+  punteroInicial: Punto
+  objetoInicial: Punto
   precision: boolean
   /** Last pointer position, to recompute when only a modifier key changes. */
   cliente: { x: number; y: number }
@@ -37,24 +40,43 @@ function modificadoresDe(e: { shiftKey: boolean; ctrlKey: boolean; metaKey: bool
  * - Shift keeps it on one axis (the one the mouse moved along the most).
  * - Ctrl snaps it to the grid on screen; with Shift, only along that axis.
  * - Alt moves it slower, for precision. It can combine with Shift, and wins
- *   over Ctrl. Toggling Alt re-anchors the movement so nothing jumps.
+ *   over Ctrl. Pressing Alt mid-drag slows the element down from where it
+ *   is; letting go of it undoes its effect, as if it had never been pressed
+ *   (the element goes back under the mouse). To keep a precise adjustment,
+ *   release the mouse button before Alt.
  */
 export default function Arrastrable({
   posicion,
   onMover,
   onDobleClic,
+  onAgarrar,
+  onSoltar,
   etiqueta,
   cursor = 'grab',
+  altEsPrecision = true,
   children,
 }: {
   /** Where the element is now. */
   posicion: Punto
-  onMover: (p: Punto) => void
+  /** The wanted position, and whether Alt is held (for handles that give Alt another meaning). */
+  onMover: (p: Punto, teclas: { alt: boolean }) => void
   onDobleClic?: () => void
+  /** Called when the element is grabbed (e.g. to select it). */
+  onAgarrar?: () => void
+  /** Called when the drag ends, however it ends. */
+  onSoltar?: () => void
   /** Accessible name. */
   etiqueta: string
-  /** 'grab' for things that move freely, 'vertical' for things that only move up and down. */
-  cursor?: 'grab' | 'vertical'
+  /**
+   * 'grab' for things that move freely, 'mover' for objects being placed,
+   * 'vertical' / 'horizontal' for things that only move along one axis.
+   */
+  cursor?: 'grab' | 'mover' | 'vertical' | 'horizontal'
+  /**
+   * Whether Alt slows the movement down for precision (the default). Handles
+   * that use Alt for something else (e.g. resizing symmetrically) turn it off.
+   */
+  altEsPrecision?: boolean
   children: (arrastrando: boolean) => ReactNode
 }) {
   const { aMundo, paso } = useEscena()
@@ -65,14 +87,21 @@ export default function Arrastrable({
     posicionActual.current = posicion
   })
 
-  function mover(clienteX: number, clienteY: number, mods: Modificadores) {
+  function mover(clienteX: number, clienteY: number, teclas: Modificadores) {
     const a = arrastre.current
     const puntero = aMundo(clienteX, clienteY)
     if (!a || !puntero) return
+    const alt = teclas.precision
+    const mods = altEsPrecision ? teclas : { ...teclas, precision: false }
     a.cliente = { x: clienteX, y: clienteY }
     if (mods.precision !== a.precision) {
-      a.punteroBase = puntero
-      a.objetoBase = posicionActual.current
+      if (mods.precision) {
+        a.punteroBase = puntero
+        a.objetoBase = posicionActual.current
+      } else {
+        a.punteroBase = a.punteroInicial
+        a.objetoBase = a.objetoInicial
+      }
       a.precision = mods.precision
     }
 
@@ -90,8 +119,10 @@ export default function Arrastrable({
       if (eje !== 'y') x = ajustar(x)
       if (eje !== 'x') y = ajustar(y)
     }
-    onMover([x, y])
+    onMover([x, y], { alt })
   }
+
+  const alSoltarPorFoco = useEffectEvent(() => onSoltar?.())
 
   // Pressing or releasing a modifier updates the position without moving the mouse.
   const alTeclear = useEffectEvent((e: KeyboardEvent) => {
@@ -103,6 +134,7 @@ export default function Arrastrable({
   })
 
   const soltar = () => {
+    if (arrastre.current) onSoltar?.()
     arrastre.current = null
     setArrastrando(false)
   }
@@ -113,6 +145,7 @@ export default function Arrastrable({
     // If the window loses focus mid-drag (e.g. Alt+Shift opens the OS keyboard
     // switcher), the pointer release never arrives: drop the element where it is.
     const alPerderFoco = () => {
+      if (arrastre.current) alSoltarPorFoco()
       arrastre.current = null
       setArrastrando(false)
     }
@@ -125,7 +158,12 @@ export default function Arrastrable({
       window.removeEventListener('blur', alPerderFoco)
     }
   }, [arrastrando])
-  const claseCursor = cursor === 'vertical' ? 'cursor-ns-resize' : arrastrando ? 'cursor-grabbing' : 'cursor-grab'
+  const claseCursor = {
+    vertical: 'cursor-ns-resize',
+    horizontal: 'cursor-ew-resize',
+    mover: 'cursor-move',
+    grab: arrastrando ? 'cursor-grabbing' : 'cursor-grab',
+  }[cursor]
 
   return (
     <g
@@ -142,10 +180,13 @@ export default function Arrastrable({
         arrastre.current = {
           punteroBase: puntero,
           objetoBase: posicion,
-          precision: e.altKey,
+          punteroInicial: puntero,
+          objetoInicial: posicion,
+          precision: altEsPrecision && e.altKey,
           cliente: { x: e.clientX, y: e.clientY },
         }
         setArrastrando(true)
+        onAgarrar?.()
       }}
       onPointerMove={(e) => {
         if (arrastre.current) mover(e.clientX, e.clientY, modificadoresDe(e))
