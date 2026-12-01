@@ -11,12 +11,15 @@ Sitio para resolver problemas de Física 1 (UTN FRRo): cinemática, dinámica y 
 - [KaTeX](https://katex.org/) + [react-katex](https://github.com/talyssonoc/react-katex) para renderizar ecuaciones
 - Gráficos de funciones (posición-tiempo, presión-profundidad, etc.) y escenas de simulación dibujados en SVG propio, con la misma grilla, reglas y gestos de desplazamiento y zoom
 - [oxlint](https://oxc.rs/) como linter
+- [Vitest](https://vitest.dev/) para los tests de la lógica física (`src/lib/**/*.test.ts`)
 
 ## Desarrollo
 
 ```bash
 pnpm install
-pnpm dev      # servidor de desarrollo
-pnpm build    # build de producción
-pnpm lint     # linter
+pnpm dev          # servidor de desarrollo
+pnpm build        # build de producción
+pnpm lint         # linter
+pnpm test         # tests
+pnpm test:watch   # tests en modo watch
 ```
