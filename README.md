@@ -9,7 +9,7 @@ Sitio para resolver problemas de Física 1 (UTN FRRo): cinemática, dinámica y 
 - [React Router](https://reactrouter.com/) para la navegación entre unidades
 - [mathjs](https://mathjs.org/) para cálculos numéricos y manejo de unidades físicas
 - [KaTeX](https://katex.org/) + [react-katex](https://github.com/talyssonoc/react-katex) para renderizar ecuaciones
-- [JSXGraph](https://jsxgraph.org/) para graficar funciones (posición-tiempo, velocidad-tiempo, etc.) con desplazamiento y zoom
+- Gráficos de funciones (posición-tiempo, presión-profundidad, etc.) y escenas de simulación dibujados en SVG propio, con la misma grilla, reglas y gestos de desplazamiento y zoom
 - [oxlint](https://oxc.rs/) como linter
 
 ## Desarrollo

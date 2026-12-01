@@ -584,9 +584,8 @@ export default function MruvCalculator() {
               fn={velocityPlot.fn}
               domain={velocityPlot.domain}
               markers={velocityMarkers}
-              yLabel="v\ (\text{m/s})"
-              valueLabel="Velocidad"
-              valueUnit="m/s"
+              ySymbol="v"
+              yUnit="\text{m/s}"
             />
           </div>
         </div>
@@ -604,9 +603,8 @@ export default function MruvCalculator() {
               domain={accelerationPlot.domain}
               markers={accelerationMarkers}
               color="red"
-              yLabel="a\ (\text{m/s}^2)"
-              valueLabel="Aceleración"
-              valueUnit="m/s²"
+              ySymbol="a"
+              yUnit="\text{m/s}^2"
             />
           </div>
         </div>

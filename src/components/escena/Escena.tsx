@@ -9,14 +9,13 @@ import {
   type ReactNode,
 } from 'react'
 import { InlineMath } from 'react-katex'
-import { IconoLocalizar } from '../iconos'
+import BotonReencuadrar from './BotonReencuadrar'
 import {
   acercar,
   ANCHO_MAXIMO,
   ANCHO_MINIMO,
   casiIguales,
   encuadrar,
-  marcas,
   marcoDe,
   pasoDeGrilla,
   unidadDeRegla,
@@ -24,6 +23,8 @@ import {
   type Vista,
 } from './camara'
 import { EscenaContext, useEscena, type EscenaApi, type Marco } from './contexto'
+import { ANCHO_LIENZO, BANDA_IZQUIERDA, CLASE_AYUDA, textoDeMarca, type EjeRegla } from './lienzo'
+import { Cuadricula, Reglas } from './Reglas'
 
 /**
  * Base SVG canvas for every simulation scene (tanks, tubes, bodies…).
@@ -32,7 +33,8 @@ import { EscenaContext, useEscena, type EscenaApi, type Marco } from './contexto
  * with `useEscena()`. The viewBox is a fixed 640 units wide, so stroke widths
  * and label sizes are effectively pixels and scale with the scene. Colors come
  * from Tailwind classes (`fill-*`, `stroke-*`, `dark:`), so dark mode needs no
- * extra work, unlike JSXGraph boards.
+ * extra work. The grid and rulers come from Reglas.tsx, shared with the
+ * function charts so both look alike.
  *
  * The camera frames `contenido` automatically and smoothly (see camara.ts).
  * Dragging with the mouse (left or right button) pans and the wheel zooms;
@@ -41,10 +43,7 @@ import { EscenaContext, useEscena, type EscenaApi, type Marco } from './contexto
  * doesn't start a pan.
  */
 
-const ANCHO = 640
-/** Thickness of the rulers along the bottom and left edges, in SVG units. */
-const BANDA_INFERIOR = 22
-const BANDA_IZQUIERDA = 36
+const ANCHO = ANCHO_LIENZO
 /** Time constant of the camera's smoothing, ms. */
 const SUAVIZADO_MS = 90
 /** Pixels the mouse must move before a press counts as a pan. */
@@ -224,6 +223,9 @@ export default function Escena({
   const px = (x: number) => (x - marco.xMin) * escala
   const py = (y: number) => (marco.yMax - y) * escala
   const paso = pasoDeGrilla(vista.ancho)
+  const unidad = unidadDeRegla(paso)
+  const ejeX: EjeRegla = { min: marco.xMin, max: marco.xMax, paso, a: px, texto: (v) => textoDeMarca(v, unidad.factor) }
+  const ejeY: EjeRegla = { min: marco.yMin, max: marco.yMax, paso, a: py, texto: (v) => textoDeMarca(v, unidad.factor) }
   const api: EscenaApi = {
     marco,
     escala,
@@ -308,9 +310,9 @@ export default function Escena({
               }}
             >
               <EscenaContext.Provider value={api}>
-                <Cuadricula paso={paso} />
+                <Cuadricula x={ejeX} y={ejeY} alto={alto} />
                 {children}
-                <Reglas paso={paso} alto={alto} />
+                <Reglas x={ejeX} y={ejeY} alto={alto} esquina={<InlineMath math={`\\text{${unidad.simbolo}}`} />} />
               </EscenaContext.Provider>
             </svg>
           </div>
@@ -319,17 +321,7 @@ export default function Escena({
               {superpuesto}
             </div>
           )}
-          {manual && (
-            <button
-              type="button"
-              onClick={reencuadrar}
-              aria-label="Reencuadrar"
-              title="Volver a centrar la cámara y seguir al cuerpo"
-              className="absolute top-2 right-2 rounded-md border border-neutral-300 bg-white/90 p-1.5 text-neutral-600 transition hover:border-sky-400 hover:text-sky-600 dark:border-neutral-600 dark:bg-neutral-900/90 dark:text-neutral-300 dark:hover:border-sky-500 dark:hover:text-sky-400"
-            >
-              <IconoLocalizar />
-            </button>
-          )}
+          {manual && <BotonReencuadrar onClick={reencuadrar} title="Volver a centrar la cámara y seguir al cuerpo" />}
         </div>
         {panel && (
           <div
@@ -340,87 +332,11 @@ export default function Escena({
           </div>
         )}
       </div>
-      <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
+      <p className={CLASE_AYUDA}>
         Arrastrá con el mouse para moverte por la escena · Ruedita para acercar o alejar
         {ayuda && ` · ${ayuda}`}
       </p>
     </div>
-  )
-}
-
-/** Square grid behind the scene, one line every `paso` metres. */
-function Cuadricula({ paso }: { paso: number }) {
-  const { marco, ruta } = useEscena()
-  const lineas = [
-    ...marcas(marco.xMin, marco.xMax, paso).map((x) => ruta([[x, marco.yMin], [x, marco.yMax]])),
-    ...marcas(marco.yMin, marco.yMax, paso).map((y) => ruta([[marco.xMin, y], [marco.xMax, y]])),
-  ]
-  return <path d={lineas.join('')} className="stroke-neutral-200 dark:stroke-neutral-800" strokeWidth={1} />
-}
-
-/**
- * Rulers hugging the bottom and left edges (like the charts' axes), graduated
- * in the grid step with minor subdivisions. The unit sits in the corner where
- * both meet, through KaTeX.
- */
-function Reglas({ paso, alto }: { paso: number; alto: number }) {
-  const { marco, px, py } = useEscena()
-  const unidad = unidadDeRegla(paso)
-  const mantisa = Math.round(paso / 10 ** Math.floor(Math.log10(paso)))
-  const pasoMenor = paso / (mantisa === 2 ? 4 : 5)
-  const esMayor = (v: number) => Math.abs(v / paso - Math.round(v / paso)) < 1e-6
-  const texto = (v: number) => Number((v / unidad.factor).toPrecision(6)).toString()
-  const yRegla = alto - BANDA_INFERIOR
-
-  const trazos: string[] = []
-  const etiquetas: ReactNode[] = []
-
-  for (const x of marcas(marco.xMin, marco.xMax, pasoMenor)) {
-    const X = px(x)
-    if (X < BANDA_IZQUIERDA + 1) continue
-    const mayor = esMayor(x)
-    trazos.push(`M${X.toFixed(2)},${yRegla}v${mayor ? 7 : 3.5}`)
-    if (mayor && X > BANDA_IZQUIERDA + 12 && X < ANCHO - 12) {
-      etiquetas.push(
-        <text key={`x${x}`} x={X} y={alto - 4} textAnchor="middle" fontSize={10} className="fill-current">
-          {texto(x)}
-        </text>,
-      )
-    }
-  }
-  for (const y of marcas(marco.yMin, marco.yMax, pasoMenor)) {
-    const Y = py(y)
-    if (Y > yRegla - 1) continue
-    const mayor = esMayor(y)
-    trazos.push(`M${BANDA_IZQUIERDA},${Y.toFixed(2)}h${mayor ? -7 : -3.5}`)
-    if (mayor && Y > 8 && Y < yRegla - 8) {
-      etiquetas.push(
-        <text key={`y${y}`} x={BANDA_IZQUIERDA - 9} y={Y + 3.5} textAnchor="end" fontSize={10} className="fill-current">
-          {texto(y)}
-        </text>,
-      )
-    }
-  }
-
-  const fondo = 'fill-white/90 dark:fill-neutral-950/90'
-  return (
-    <g className="pointer-events-none text-neutral-500 dark:text-neutral-400">
-      <rect x={0} y={yRegla} width={ANCHO} height={BANDA_INFERIOR} className={fondo} />
-      <rect x={0} y={0} width={BANDA_IZQUIERDA} height={yRegla} className={fondo} />
-      <path
-        d={`M${BANDA_IZQUIERDA},0V${yRegla}H${ANCHO}`}
-        className="stroke-neutral-300 dark:stroke-neutral-700"
-        fill="none"
-        strokeWidth={1}
-      />
-      <path d={trazos.join('')} className="stroke-current" strokeWidth={1} />
-      {etiquetas}
-      <foreignObject x={0} y={yRegla} width={BANDA_IZQUIERDA} height={BANDA_INFERIOR}>
-        <div className="flex h-full w-full items-center justify-center text-xs text-neutral-600 dark:text-neutral-300">
-          <InlineMath math={`\\text{${unidad.simbolo}}`} />
-        </div>
-      </foreignObject>
-    </g>
   )
 }
 

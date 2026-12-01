@@ -705,10 +705,10 @@ export default function PresionSimulation() {
               },
             ]}
             color="red"
-            xLabel={`h\\ (${unitToLatex(longitudGrafico)})`}
-            yLabel={`${simboloGrafico}\\ (${unitToLatex(unidadGrafico)})`}
-            valueLabel={tipoGrafico === 'absoluta' ? 'Presión absoluta' : 'Presión manométrica'}
-            valueUnit={unidadGrafico}
+            xSymbol="h"
+            xUnit={unitToLatex(longitudGrafico)}
+            ySymbol={simboloGrafico}
+            yUnit={unitToLatex(unidadGrafico)}
           />
         </div>
       </div>

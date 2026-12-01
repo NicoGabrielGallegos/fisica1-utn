@@ -484,9 +484,8 @@ export default function MruCalculator() {
               fn={velocityPlot.fn}
               domain={velocityPlot.domain}
               markers={velocityMarkers}
-              yLabel="v\ (\text{m/s})"
-              valueLabel="Velocidad"
-              valueUnit="m/s"
+              ySymbol="v"
+              yUnit="\text{m/s}"
             />
           </div>
         </div>
