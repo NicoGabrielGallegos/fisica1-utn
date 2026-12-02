@@ -94,6 +94,7 @@ export function pasoDeGrilla(ancho: number): number {
 
 /** Unit to label a ruler with, given its step. */
 export function unidadDeRegla(paso: number): { simbolo: string; factor: number } {
+  if (paso >= 500) return { simbolo: 'km', factor: 1000 }
   if (paso >= 0.5) return { simbolo: 'm', factor: 1 }
   if (paso >= 0.01) return { simbolo: 'cm', factor: 0.01 }
   return { simbolo: 'mm', factor: 0.001 }

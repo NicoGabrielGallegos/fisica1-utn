@@ -10,7 +10,7 @@ Las tres simulaciones previstas comparten el mismo motor. La diferencia entre el
 
 | Simulación | Escenario | Estado |
 | --- | --- | --- |
-| Movimiento en 1D | Una pista horizontal con regla. Varios cuerpos y gráficos x(t), v(t), a(t) por tramos. | Pendiente |
+| Movimiento en 1D | Una pista horizontal con regla. Varios cuerpos y gráficos x(t), v(t), a(t) por tramos. | Hecha |
 | Plano vertical (vista lateral) | a_y = −g fija por defecto (g editable). Piso en y = 0. Tiro vertical, caída libre y tiro oblicuo. | Pendiente |
 | Plano xy (vista desde arriba) | Sin gravedad, aceleración vectorial libre. Se arrastra el cuerpo (posición) y la punta de la flecha (velocidad). | Pendiente |
 
@@ -64,6 +64,17 @@ Todas tienen un reloj (play, pausa y una barra para recorrer el tiempo), la tray
 - **Datos contradictorios:** si en una relación ya se conocen todas las variables y no se cumple (con una tolerancia relativa de 10⁻⁶), se informa qué relación falla. Esto pasa cuando el problema está sobredeterminado. La relación informada es donde la contradicción salió a la luz, y depende del orden de propagación: no necesariamente es el dato "culpable". Por ejemplo, si el tramo 2 dice empezar en un lugar distinto de donde termina el tramo 1, puede fallar la suma `xf = x0 + Δx` del tramo 1 en vez de la continuidad.
 - **Sin solución:** el cuerpo nunca llega a la posición pedida (discriminante negativo, o solo raíces negativas), o el tiempo daría negativo.
 
+## Simulación en 1D
+
+- **Notación por instantes.** Los extremos de los tramos son instantes numerados, como en los libros: el tramo k va del instante k − 1 al k. Así, x₁ es a la vez "donde termina el tramo 1" y "donde empieza el tramo 2", y la continuidad no necesita notación propia. Con un solo tramo, los instantes son 0 y f. Las magnitudes propias de cada tramo (a, Δt, Δx) llevan el número del tramo (`src/lib/cinematica/notacion.ts`).
+- **Planilla de datos** (`src/lib/cinematica/planilla.ts`). Cada cuerpo tiene una fila "Inicio" (t₀, x₀, v₀) y una fila por tramo con su a, Δt, Δx y el instante donde termina (t, x, v). Cada variable del motor aparece una sola vez, así que la continuidad no se puede contradecir desde la interfaz.
+- **Candados.** Cada celda es un dato (candado cerrado, editable) o la calcula el motor (candado abierto; muestra "?" si no se puede calcular). Al cerrar un candado, la celda toma el valor calculado, así que no aparece una contradicción hasta que se lo cambia.
+- **Conteo de datos.** En 1D hacen falta 3 + 2·(cantidad de tramos) datos. La planilla muestra cuántos hay fijados; es solo una guía, porque los datos pueden estar mal repartidos (de más en un tramo y de menos en otro), y los mensajes de diagnóstico dicen qué pasa.
+- **Pasos.** Cada valor calculado se muestra en una línea: fórmula, valores reemplazados (SI) y resultado (`src/lib/cinematica/pasos.ts`). Las fórmulas son plantillas con marcadores (`@v0`, `@dt`…) que se reemplazan por el símbolo o por el valor. Los pasos de continuidad no se muestran: con la notación por instantes son el mismo símbolo.
+- **Raíces.** Si el Δt de un tramo sale de una cuadrática con dos raíces válidas, la planilla ofrece elegir entre ambas.
+- **Escena.** Un carril por cuerpo sobre la pista (`Escena` con `soloEjeX`: sin regla vertical). Cada carril muestra el rango recorrido en trazo tenue, marcas en las posiciones de cada instante y el cuerpo en el instante del reloj, con flechas de velocidad (verde) y aceleración (roja). Las flechas usan la misma escala para todos los cuerpos. Si x₀ es un dato, el punto hueco de inicio se arrastra.
+- **Gráficos.** x(t), v(t) y a(t), con una curva por cuerpo armada por tramos (así a(t) salta en vez de inclinarse), líneas guía en los cambios de tramo y una marca del instante del reloj (`FunctionChart` con `series`, `guias` e `instante`).
+
 ## Pendientes y a futuro
 
 - **Resolvedor numérico para incógnitas solapadas.** La propagación no resuelve los problemas donde las incógnitas quedan acopladas entre bloques: ningún bloque tiene tres datos por sí solo, pero el sistema completo sí está determinado. Ejemplos:
@@ -73,5 +84,4 @@ Todas tienen un reloj (play, pausa y una barra para recorrer el tiempo), la tray
   La idea es usarlo como respaldo cuando la propagación se traba: plantear las relaciones que quedaron con incógnitas como un sistema de ecuaciones y resolverlo numéricamente (por ejemplo, con Newton-Raphson). Las relaciones ya están modeladas de forma genérica, así que el resolvedor puede trabajar sobre la misma lista.
 - **Saltos de velocidad entre tramos** (rebotes, choques): por ahora la velocidad es siempre continua.
 - **Problemas de encuentro** entre cuerpos: se encaran una vez que el motor y los gráficos funcionen bien con un solo cuerpo y varios tramos.
-- **Gráficos con varias curvas:** `FunctionChart` tiene que aceptar una curva por cuerpo y marcar los cambios de tramo.
 - Las calculadoras actuales de MRU, MRUV, tiro y encuentro podrían usar este motor más adelante.

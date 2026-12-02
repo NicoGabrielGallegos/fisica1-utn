@@ -18,6 +18,10 @@ export interface Movimiento {
   tf: number
   /** Start instant of every segment after the first: where the acceleration changes. */
   cambios: number[]
+  /** The segments themselves, e.g. to plot each one as its own piece. */
+  tramos: readonly TramoCompleto[]
+  /** Lowest and highest coordinate reached along an axis, turning points included. */
+  extremos: (eje: Eje) => [number, number]
   tramoEn: (t: number) => number
   posicion: (eje: Eje, t: number) => number
   velocidad: (eje: Eje, t: number) => number
@@ -64,6 +68,27 @@ export function crearMovimiento(tramos: TramoCompleto[], ejes: readonly Eje[]): 
     t0,
     tf,
     cambios: tramos.slice(1).map((t) => t.t0),
+    tramos,
+    extremos: (eje) => {
+      let min = Infinity
+      let max = -Infinity
+      for (const tramo of tramos) {
+        const e = tramo.ejes[eje]!
+        const dt = tramo.tf - tramo.t0
+        const instantes = [0, dt]
+        // Where the velocity crosses zero inside the segment, the body turns around.
+        if (e.a !== 0) {
+          const s = -e.v0 / e.a
+          if (s > 0 && s < dt) instantes.push(s)
+        }
+        for (const s of instantes) {
+          const x = e.x0 + e.v0 * s + 0.5 * e.a * s * s
+          min = Math.min(min, x)
+          max = Math.max(max, x)
+        }
+      }
+      return [min, max]
+    },
     tramoEn,
     posicion: (eje, t) => {
       const { e, s } = evaluar(eje, t)

@@ -10,6 +10,31 @@ export interface Simulation {
 
 export const simulations: Simulation[] = [
   {
+    id: 'movimiento-1d',
+    sectionId: 'cinematica',
+    title: 'Movimiento en una dimensión',
+    description:
+      'Cuerpos sobre una pista, cada uno con tramos de MRU y MRUV: fijá algunos datos y el simulador calcula el resto, con los gráficos de posición, velocidad y aceleración.',
+    available: true,
+    formulaIds: ['mru-posicion', 'mruv-velocidad', 'mruv-posicion', 'ecuacion-complementaria'],
+  },
+  {
+    id: 'plano-vertical',
+    sectionId: 'cinematica',
+    title: 'Tiro vertical y oblicuo',
+    description: 'Vista lateral con gravedad: caída libre, tiro vertical y tiro oblicuo, por tramos.',
+    available: false,
+    formulaIds: ['tiro-oblicuo-x', 'tiro-oblicuo-y'],
+  },
+  {
+    id: 'plano-xy',
+    sectionId: 'cinematica',
+    title: 'Movimiento en el plano',
+    description: 'Vista desde arriba: cuerpos que se mueven en x e y con aceleración en cualquier dirección.',
+    available: false,
+    formulaIds: ['mruv-velocidad', 'mruv-posicion'],
+  },
+  {
     id: 'densidad',
     sectionId: 'fluidos-y-periodico',
     title: 'Densidad',

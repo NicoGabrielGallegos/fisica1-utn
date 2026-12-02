@@ -10,11 +10,11 @@ function pasoMenor(paso: number): number {
   return paso / (mantisa === 2 ? 4 : 5)
 }
 
-/** Square-ish grid behind the content, one line per major step of each axis. */
-export function Cuadricula({ x, y, alto }: { x: EjeRegla; y: EjeRegla; alto: number }) {
+/** Square-ish grid behind the content, one line per major step of each axis (only vertical lines without `y`). */
+export function Cuadricula({ x, y, alto }: { x: EjeRegla; y?: EjeRegla; alto: number }) {
   const d = [
     ...marcas(x.min, x.max, x.paso).map((v) => `M${x.a(v).toFixed(2)},0V${alto}`),
-    ...marcas(y.min, y.max, y.paso).map((v) => `M0,${y.a(v).toFixed(2)}H${ANCHO_LIENZO}`),
+    ...(y ? marcas(y.min, y.max, y.paso).map((v) => `M0,${y.a(v).toFixed(2)}H${ANCHO_LIENZO}`) : []),
   ]
   return <path d={d.join('')} className="stroke-neutral-200 dark:stroke-neutral-800" strokeWidth={1} />
 }
@@ -22,7 +22,8 @@ export function Cuadricula({ x, y, alto }: { x: EjeRegla; y: EjeRegla; alto: num
 /**
  * Rulers hugging the bottom and left edges, graduated in the grid step with
  * minor subdivisions. `esquina` is drawn in the corner where both meet (the
- * scene puts its length unit there).
+ * scene puts its length unit there). Without `y` only the bottom ruler is
+ * drawn (a 1D scene, where height means nothing).
  */
 export function Reglas({
   x,
@@ -32,7 +33,7 @@ export function Reglas({
   esquina,
 }: {
   x: EjeRegla
-  y: EjeRegla
+  y?: EjeRegla
   alto: number
   bandaIzquierda?: number
   esquina?: ReactNode
@@ -41,10 +42,8 @@ export function Reglas({
   const trazos: string[] = []
   const etiquetas: ReactNode[] = []
 
-  for (const [eje, horizontal] of [
-    [x, true],
-    [y, false],
-  ] as const) {
+  const ejes: [EjeRegla, boolean][] = y ? [[x, true], [y, false]] : [[x, true]]
+  for (const [eje, horizontal] of ejes) {
     const esMayor = (v: number) => Math.abs(v / eje.paso - Math.round(v / eje.paso)) < 1e-6
     for (const v of marcas(eje.min, eje.max, pasoMenor(eje.paso))) {
       const P = eje.a(v)
@@ -84,9 +83,9 @@ export function Reglas({
   return (
     <g className="pointer-events-none text-neutral-500 dark:text-neutral-400">
       <rect x={0} y={yRegla} width={ANCHO_LIENZO} height={BANDA_INFERIOR} className={fondo} />
-      <rect x={0} y={0} width={bandaIzquierda} height={yRegla} className={fondo} />
+      {y && <rect x={0} y={0} width={bandaIzquierda} height={yRegla} className={fondo} />}
       <path
-        d={`M${bandaIzquierda},0V${yRegla}H${ANCHO_LIENZO}`}
+        d={y ? `M${bandaIzquierda},0V${yRegla}H${ANCHO_LIENZO}` : `M0,${yRegla}H${ANCHO_LIENZO}`}
         className="stroke-neutral-300 dark:stroke-neutral-700"
         fill="none"
         strokeWidth={1}

@@ -62,6 +62,8 @@ export default function Escena({
   proporcionMinima = 0.6,
   proporcionMaxima = 0.85,
   anclaje = 'abajo',
+  soloEjeX = false,
+  anchoMaximo = ANCHO_MAXIMO,
   ariaLabel,
   panel,
   superpuesto,
@@ -83,6 +85,10 @@ export default function Escena({
   proporcionMaxima?: number
   /** Whether auto-framing rests the content on the bottom edge or centers it. */
   anclaje?: Anclaje
+  /** Only the horizontal ruler and grid lines: for 1D scenes, where height means nothing. */
+  soloEjeX?: boolean
+  /** Widest view the wheel can zoom out to, m (scenes of whole roads need more than a tank). */
+  anchoMaximo?: number
   ariaLabel: string
   /** Controls shown next to the scene (below it on small screens). */
   panel?: ReactNode
@@ -204,7 +210,7 @@ export default function Escena({
     const wx = marco.xMin + ((e.clientX - rect.left) / rect.width) * v.ancho
     const wy = marco.yMax - ((e.clientY - rect.top) / rect.height) * (marco.yMax - marco.yMin)
     const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1)
-    const ancho = Math.min(ANCHO_MAXIMO, Math.max(ANCHO_MINIMO, v.ancho * Math.exp(delta * 0.0015)))
+    const ancho = Math.min(anchoMaximo, Math.max(ANCHO_MINIMO, v.ancho * Math.exp(delta * 0.0015)))
     const k = ancho / v.ancho
     pasarAManual({ cx: wx - (wx - v.cx) * k, yMin: wy - (wy - v.yMin) * k, ancho })
   })
@@ -310,9 +316,14 @@ export default function Escena({
               }}
             >
               <EscenaContext.Provider value={api}>
-                <Cuadricula x={ejeX} y={ejeY} alto={alto} />
+                <Cuadricula x={ejeX} y={soloEjeX ? undefined : ejeY} alto={alto} />
                 {children}
-                <Reglas x={ejeX} y={ejeY} alto={alto} esquina={<InlineMath math={`\\text{${unidad.simbolo}}`} />} />
+                <Reglas
+                  x={ejeX}
+                  y={soloEjeX ? undefined : ejeY}
+                  alto={alto}
+                  esquina={<InlineMath math={`\\text{${unidad.simbolo}}`} />}
+                />
               </EscenaContext.Provider>
             </svg>
           </div>

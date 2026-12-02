@@ -50,6 +50,8 @@ export interface Paso {
   formula: FormulaId
   /** For a continuity step, the variable of the neighboring segment the value came from. */
   desde?: Variable
+  /** For a step from an MRUV block, the block's axis (a Δt has no axis of its own, but its formula does). */
+  eje?: Eje
   /** For a Δt from a quadratic: every valid root and which one was used. */
   raices?: number[]
   raizElegida?: number
@@ -237,6 +239,7 @@ export function resolverCuerpo(cuerpo: DatosCuerpo): Resolucion {
             variable: relacion.variables[d.magnitud],
             valor: d.valor,
             formula: d.formula,
+            eje: relacion.eje,
             ...(d.raices && { raices: d.raices, raizElegida: d.raizElegida }),
           })
         }
