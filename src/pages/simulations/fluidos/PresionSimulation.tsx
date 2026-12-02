@@ -579,9 +579,8 @@ export default function PresionSimulation() {
 
   return (
     <div className="space-y-6">
-      <div className={CAJA}>
-        <h2 className={ROTULO}>Recipiente</h2>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+      <div>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
           Arrastrá el punto rojo para medir la presión · arrastrá la superficie del líquido para cambiar su nivel · tocá
           un valor para editarlo
         </p>
@@ -617,7 +616,7 @@ export default function PresionSimulation() {
           </Escena>
         </div>
 
-        <div className="mt-5 border-t border-neutral-200 pt-5 dark:border-neutral-700">
+        <div className="mt-6">
           <div className="grid gap-6 lg:grid-cols-3">
             {[...bandas].reverse().map((banda) => (
               <SliderConfigurable

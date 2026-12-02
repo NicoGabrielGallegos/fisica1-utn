@@ -304,156 +304,159 @@ export default function MruCalculator() {
   const displayResult =
     result !== null && unknown && resultUnit ? fromSI(result, resultUnit, FIELD_UNIT_KIND[unknown]) : null
 
+  // The inputs and the result keep a reading width; the charts use the whole page.
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-neutral-200 p-5 dark:border-neutral-700">
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          Elegí cómo se van a tratar las variables de posición y de tiempo: por sus valores inicial y final, o
-          directamente por su variación.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-6">
-          <div>
-            <p className="mb-1.5 text-sm font-medium text-neutral-700 dark:text-neutral-300">Posición</p>
-            <ModeToggle
-              value={posMode}
-              onChange={handlePosModeChange}
-              options={[
-                {
-                  value: 'endpoints',
-                  label: (
-                    <>
-                      <InlineMath math="x_0" /> y <InlineMath math="x_f" />
-                    </>
-                  ),
-                },
-                { value: 'delta', label: <InlineMath math="\Delta x" /> },
-              ]}
-            />
-          </div>
-          <div>
-            <p className="mb-1.5 text-sm font-medium text-neutral-700 dark:text-neutral-300">Tiempo</p>
-            <ModeToggle
-              value={timeMode}
-              onChange={handleTimeModeChange}
-              options={[
-                {
-                  value: 'endpoints',
-                  label: (
-                    <>
-                      <InlineMath math="t_0" /> y <InlineMath math="t_f" />
-                    </>
-                  ),
-                },
-                { value: 'delta', label: <InlineMath math="\Delta t" /> },
-              ]}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-lg border border-neutral-200 p-5 dark:border-neutral-700">
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">¿Qué variable querés calcular?</p>
-        <div className="mt-3">
-          <TargetPicker fields={activeFields} selected={unknown} onSelect={setUnknown} />
-        </div>
-      </div>
-
-      {unknown && (
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
-            Completá los siguientes datos
+      <div className="max-w-4xl space-y-6">
+        <div className="rounded-lg border border-neutral-200 p-5 dark:border-neutral-700">
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">
+            Elegí cómo se van a tratar las variables de posición y de tiempo: por sus valores inicial y final, o
+            directamente por su variación.
           </p>
-          {inputFields.map((field) => (
-            <FieldInput
-              key={field}
-              id={field}
-              value={values[field] ?? ''}
-              unit={getFieldUnit(field)}
-              onValueChange={(value) => setFieldValue(field, value)}
-              onUnitChange={(unit) => setFieldUnit(field, unit)}
-            />
-          ))}
-        </div>
-      )}
-
-      <div className="rounded-lg border border-neutral-200 p-5 dark:border-neutral-700">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xs font-semibold tracking-wide text-neutral-500 uppercase dark:text-neutral-400">
-            Resultado
-          </h2>
-          {unknown && resultUnit && (
-            <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-600 dark:text-neutral-400">
-              <label className="flex items-center gap-1.5">
-                Unidad
-                <UnitSelect
-                  kind={FIELD_UNIT_KIND[unknown]}
-                  value={resultUnit}
-                  onChange={(unit) => setFieldUnit(unknown, unit)}
-                  ariaLabel="Unidad del resultado"
-                />
-              </label>
-              <label className="flex items-center gap-1.5">
-                Decimales
-                <select
-                  value={decimals}
-                  onChange={(e) => setDecimals(Number(e.target.value))}
-                  aria-label="Cantidad de decimales"
-                  className="rounded-md border border-neutral-300 bg-white px-2 py-2 text-sm text-neutral-700 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-300"
-                >
-                  {[0, 1, 2, 3, 4, 5, 6].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          <div className="mt-3 flex flex-wrap gap-6">
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-neutral-700 dark:text-neutral-300">Posición</p>
+              <ModeToggle
+                value={posMode}
+                onChange={handlePosModeChange}
+                options={[
+                  {
+                    value: 'endpoints',
+                    label: (
+                      <>
+                        <InlineMath math="x_0" /> y <InlineMath math="x_f" />
+                      </>
+                    ),
+                  },
+                  { value: 'delta', label: <InlineMath math="\Delta x" /> },
+                ]}
+              />
             </div>
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-neutral-700 dark:text-neutral-300">Tiempo</p>
+              <ModeToggle
+                value={timeMode}
+                onChange={handleTimeModeChange}
+                options={[
+                  {
+                    value: 'endpoints',
+                    label: (
+                      <>
+                        <InlineMath math="t_0" /> y <InlineMath math="t_f" />
+                      </>
+                    ),
+                  },
+                  { value: 'delta', label: <InlineMath math="\Delta t" /> },
+                ]}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-neutral-200 p-5 dark:border-neutral-700">
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">¿Qué variable querés calcular?</p>
+          <div className="mt-3">
+            <TargetPicker fields={activeFields} selected={unknown} onSelect={setUnknown} />
+          </div>
+        </div>
+
+        {unknown && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
+              Completá los siguientes datos
+            </p>
+            {inputFields.map((field) => (
+              <FieldInput
+                key={field}
+                id={field}
+                value={values[field] ?? ''}
+                unit={getFieldUnit(field)}
+                onValueChange={(value) => setFieldValue(field, value)}
+                onUnitChange={(unit) => setFieldUnit(field, unit)}
+              />
+            ))}
+          </div>
+        )}
+
+        <div className="rounded-lg border border-neutral-200 p-5 dark:border-neutral-700">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xs font-semibold tracking-wide text-neutral-500 uppercase dark:text-neutral-400">
+              Resultado
+            </h2>
+            {unknown && resultUnit && (
+              <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-600 dark:text-neutral-400">
+                <label className="flex items-center gap-1.5">
+                  Unidad
+                  <UnitSelect
+                    kind={FIELD_UNIT_KIND[unknown]}
+                    value={resultUnit}
+                    onChange={(unit) => setFieldUnit(unknown, unit)}
+                    ariaLabel="Unidad del resultado"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5">
+                  Decimales
+                  <select
+                    value={decimals}
+                    onChange={(e) => setDecimals(Number(e.target.value))}
+                    aria-label="Cantidad de decimales"
+                    className="rounded-md border border-neutral-300 bg-white px-2 py-2 text-sm text-neutral-700 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-300"
+                  >
+                    {[0, 1, 2, 3, 4, 5, 6].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
+          </div>
+          {result !== null && unknown && displayResult !== null ? (
+            <div className="mt-3 space-y-4">
+              {template && (
+                <>
+                  <div>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Fórmula</p>
+                    <p className="mt-1 text-neutral-700 dark:text-neutral-300">
+                      <InlineMath math={renderMruFormula(template, (field) => FIELD_SYMBOLS_TEX[field])} />
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Reemplazando los valores</p>
+                    <p className="mt-1 text-neutral-700 dark:text-neutral-300">
+                      <InlineMath
+                        math={renderMruFormula(
+                          template,
+                          (field) => `${formatSubstitutedNumber(known[field])}\\,${FIELD_UNITS_TEX[field]}`,
+                        )}
+                      />
+                    </p>
+                    <p className="mt-1 text-xs text-neutral-400 dark:text-neutral-500">
+                      (valores en unidades del sistema internacional)
+                    </p>
+                  </div>
+                </>
+              )}
+              <div>
+                <p className="text-sm text-neutral-500 dark:text-neutral-400">{FIELD_LABELS[unknown]}</p>
+                <p className="mt-1 text-2xl font-semibold text-sky-700 dark:text-sky-300">
+                  <InlineMath
+                    math={`${FIELD_SYMBOLS_TEX[unknown]} = ${formatNumber(displayResult, decimals)}\\ ${unitToLatex(resultUnit!)}`}
+                  />
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p
+              className={`mt-2 text-sm ${
+                error ? 'text-red-600 dark:text-red-400' : 'text-neutral-500 dark:text-neutral-400'
+              }`}
+            >
+              {renderMixedMessage(error ?? hint ?? '')}
+            </p>
           )}
         </div>
-        {result !== null && unknown && displayResult !== null ? (
-          <div className="mt-3 space-y-4">
-            {template && (
-              <>
-                <div>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">Fórmula</p>
-                  <p className="mt-1 text-neutral-700 dark:text-neutral-300">
-                    <InlineMath math={renderMruFormula(template, (field) => FIELD_SYMBOLS_TEX[field])} />
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">Reemplazando los valores</p>
-                  <p className="mt-1 text-neutral-700 dark:text-neutral-300">
-                    <InlineMath
-                      math={renderMruFormula(
-                        template,
-                        (field) => `${formatSubstitutedNumber(known[field])}\\,${FIELD_UNITS_TEX[field]}`,
-                      )}
-                    />
-                  </p>
-                  <p className="mt-1 text-xs text-neutral-400 dark:text-neutral-500">
-                    (valores en unidades del sistema internacional)
-                  </p>
-                </div>
-              </>
-            )}
-            <div>
-              <p className="text-sm text-neutral-500 dark:text-neutral-400">{FIELD_LABELS[unknown]}</p>
-              <p className="mt-1 text-2xl font-semibold text-sky-700 dark:text-sky-300">
-                <InlineMath
-                  math={`${FIELD_SYMBOLS_TEX[unknown]} = ${formatNumber(displayResult, decimals)}\\ ${unitToLatex(resultUnit!)}`}
-                />
-              </p>
-            </div>
-          </div>
-        ) : (
-          <p
-            className={`mt-2 text-sm ${
-              error ? 'text-red-600 dark:text-red-400' : 'text-neutral-500 dark:text-neutral-400'
-            }`}
-          >
-            {renderMixedMessage(error ?? hint ?? '')}
-          </p>
-        )}
       </div>
 
       {positionPlot && positionMarkers && (

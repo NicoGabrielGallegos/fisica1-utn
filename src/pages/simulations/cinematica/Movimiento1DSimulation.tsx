@@ -428,9 +428,8 @@ export default function Movimiento1DSimulation() {
 
   return (
     <div className="space-y-6">
-      <div className={CAJA}>
-        <h2 className={ROTULO}>Pista</h2>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+      <div>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
           Cada cuerpo se mueve sobre su carril · arrastrá el punto hueco para cambiar la posición inicial · tocá un cuerpo
           para editar sus datos
         </p>
@@ -446,7 +445,7 @@ export default function Movimiento1DSimulation() {
           <Escena
             contenido={contenido}
             proporcionMinima={proporcionParaCarriles(cuerpos.length)}
-            proporcionMaxima={Math.max(0.5, proporcionParaCarriles(cuerpos.length))}
+            proporcionMaxima={Math.max(0.36, proporcionParaCarriles(cuerpos.length))}
             soloEjeX
             anchoMaximo={1e6}
             ariaLabel={`Pista con ${cuerpos.length === 1 ? 'un cuerpo' : `${cuerpos.length} cuerpos`} en movimiento`}

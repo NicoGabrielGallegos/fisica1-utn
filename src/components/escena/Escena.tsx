@@ -46,6 +46,8 @@ import { Cuadricula, Reglas } from './Reglas'
 const ANCHO = ANCHO_LIENZO
 /** Time constant of the camera's smoothing, ms. */
 const SUAVIZADO_MS = 90
+/** Tallest the scene gets: the screen minus room for the navbar and the hint line (CSS length). */
+const ALTO_MAXIMO = 'calc(100dvh - 9rem)'
 /** Pixels the mouse must move before a press counts as a pan. */
 const UMBRAL_ARRASTRE = 3
 
@@ -74,13 +76,14 @@ export default function Escena({
   /** Region that auto-framing keeps in view, in metres. */
   contenido: Marco
   /**
-   * Height / width of the scene when nothing else sets its height. Beside a
-   * taller panel the scene stretches to the panel's height instead.
+   * Height / width of the scene on narrow screens, where the panel goes under
+   * it. Either way the height never passes ALTO_MAXIMO, so the whole scene
+   * fits on screen.
    */
   proporcionMinima?: number
   /**
    * Height / width of the scene next to its panel on wide screens; the panel
-   * gets exactly that height and scrolls if its contents are longer.
+   * gets exactly the scene's height and scrolls if its contents are longer.
    */
   proporcionMaxima?: number
   /** Whether auto-framing rests the content on the bottom edge or centers it. */
@@ -107,7 +110,7 @@ export default function Escena({
   const lienzoRef = useRef<HTMLDivElement>(null)
   // Actual height / width of the drawing area, so the viewBox always fills it.
   const [proporcion, setProporcion] = useState(proporcionMinima)
-  const [anchoLienzo, setAnchoLienzo] = useState(0)
+  const [altoLienzo, setAltoLienzo] = useState(0)
   const [vista, setVista] = useState(() => encuadrar(null, contenido, proporcionMinima, anclaje))
   const [manual, setManual] = useState(false)
   const [arrastrando, setArrastrando] = useState(false)
@@ -168,7 +171,7 @@ export default function Escena({
       const { width, height } = lienzo.getBoundingClientRect()
       if (width > 0 && height > 0) {
         setProporcion(height / width)
-        setAnchoLienzo(width)
+        setAltoLienzo(height)
       }
     }
     medir()
@@ -251,23 +254,25 @@ export default function Escena({
 
   return (
     <div>
-      <div className="flex flex-col lg:flex-row">
-        {/* The scene's height is fixed by its aspect ratio, so it doesn't jump as
-            the panel's contents change: on wide screens it's the panel's maximum
-            height (the panel scrolls past it); below that the panel goes under
-            the scene and the scene uses its own minimum ratio. */}
-        <div
-          ref={lienzoRef}
-          className={`relative min-w-0 flex-1 aspect-(--aspecto) ${panel ? 'lg:aspect-(--aspecto-con-panel)' : ''}`}
-          style={
-            {
-              '--aspecto': `${1 / proporcionMinima}`,
-              '--aspecto-con-panel': `${1 / proporcionMaxima}`,
-            } as CSSProperties
-          }
-        >
+      <div className="flex flex-col rounded-lg border border-neutral-200 lg:flex-row dark:border-neutral-800">
+        {/* The scene's height is a share of its own width (cqw: the width of the
+            @container around it), capped so the scene fits on screen. It never
+            depends on the panel, so it doesn't jump as the panel's contents
+            change: on wide screens the panel takes the scene's height and
+            scrolls past it; below that the panel goes under the scene. */}
+        <div className="@container min-w-0 flex-1">
           <div
-            className={`absolute inset-0 overflow-hidden ${panel ? 'rounded-t-md lg:rounded-tr-none lg:rounded-l-md' : 'rounded-md'}`}
+            ref={lienzoRef}
+            className={`relative h-(--alto) ${panel ? 'lg:h-(--alto-con-panel)' : ''}`}
+            style={
+              {
+                '--alto': `min(${100 * proporcionMinima}cqw, ${ALTO_MAXIMO})`,
+                '--alto-con-panel': `min(${100 * proporcionMaxima}cqw, ${ALTO_MAXIMO})`,
+              } as CSSProperties
+            }
+          >
+          <div
+            className={`absolute inset-0 overflow-hidden ${panel ? 'rounded-t-lg lg:rounded-tr-none lg:rounded-l-lg' : 'rounded-lg'}`}
           >
             <svg
               ref={svgRef}
@@ -333,11 +338,12 @@ export default function Escena({
             </div>
           )}
           {manual && <BotonReencuadrar onClick={reencuadrar} title="Volver a centrar la cámara y seguir al cuerpo" />}
+          </div>
         </div>
         {panel && (
           <div
-            className="border-t border-neutral-200 p-4 lg:max-h-(--alto-maximo) lg:w-72 lg:shrink-0 lg:overflow-y-auto lg:border-t-0 lg:border-l dark:border-neutral-800"
-            style={{ '--alto-maximo': anchoLienzo > 0 ? `${anchoLienzo * proporcionMaxima}px` : 'none' } as CSSProperties}
+            className="border-t border-neutral-200 p-4 lg:max-h-(--alto-maximo) lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:border-t-0 lg:border-l dark:border-neutral-800"
+            style={{ '--alto-maximo': altoLienzo > 0 ? `${altoLienzo}px` : 'none' } as CSSProperties}
           >
             {panel}
           </div>

@@ -42,3 +42,40 @@ export function IconoEngranaje({ className = 'h-4 w-4' }: { className?: string }
     </svg>
   )
 }
+
+/** Three lines: "open the menu". */
+export function IconoMenu({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg {...PROPS} className={className}>
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  )
+}
+
+/** A window with a side panel: collapse (`abierto`) or expand the side menu. */
+export function IconoPanelLateral({ abierto, className = 'h-4 w-4' }: { abierto: boolean; className?: string }) {
+  return (
+    <svg {...PROPS} className={className}>
+      <rect x={3} y={3} width={18} height={18} rx={2} />
+      <path d="M9 3v18" />
+      <path d={abierto ? 'm16 15-3-3 3-3' : 'm14 9 3 3-3 3'} />
+    </svg>
+  )
+}
+
+/** Chevron pointing down; rotate it to point elsewhere. */
+export function IconoChevron({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg {...PROPS} className={className}>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  )
+}
+
+export function IconoCerrar({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg {...PROPS} className={className}>
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  )
+}

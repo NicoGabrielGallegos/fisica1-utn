@@ -1,8 +1,7 @@
 import type { ComponentType } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import Breadcrumb from '../components/Breadcrumb'
-import CalculatorDrawer from '../components/CalculatorDrawer'
 import PageContainer from '../components/PageContainer'
+import PaginaUnidad from '../components/PaginaUnidad'
 import { calculatorComponentFor } from '../data/calculatorComponents'
 import { calculators, calculatorsForSection } from '../data/calculators'
 import { formulas } from '../data/formulas'
@@ -36,47 +35,30 @@ export default function CalculatorPage() {
     )
   }
 
-  const siblingCalculators = calculatorsForSection(section.id)
   const calculatorFormulas = formulas.filter((formula) => calculator.formulaIds.includes(formula.id))
-  const calculatorComponent = calculatorComponentFor(section.id, calculator.id)
 
   return (
-    <div className="px-6 py-10">
-      <Breadcrumb
-        items={[
-          { label: 'Unidades', to: '/' },
-          { label: section.title, to: `/${section.id}` },
-          { label: calculator.title },
-        ]}
-      />
+    <PaginaUnidad
+      ancho="completo"
+      migas={[
+        { label: 'Unidades', to: '/' },
+        { label: section.title, to: `/${section.id}` },
+        { label: calculator.title },
+      ]}
+      menu={{
+        sectionId: section.id,
+        activeCalculatorId: calculator.id,
+        simulations: simulationsForSection(section.id),
+        calculators: calculatorsForSection(section.id),
+        formulas: calculatorFormulas,
+      }}
+    >
+      <h1 className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100">{calculator.title}</h1>
+      <p className="mt-2 max-w-4xl text-neutral-600 dark:text-neutral-400">{calculator.description}</p>
 
-      {/* No outer max-width/mx-auto here on purpose: the drawer sits right after
-          the page padding, hugging the screen's left edge, while the main
-          content is centered within whatever space is left (see the inner
-          max-w-4xl wrapper below) instead of the whole row being centered as
-          one block. */}
-      <div className="mt-6 flex flex-col gap-8 md:flex-row md:items-start">
-        <CalculatorDrawer
-          sectionId={section.id}
-          activeCalculatorId={calculator.id}
-          simulations={simulationsForSection(section.id)}
-          calculators={siblingCalculators}
-          formulas={calculatorFormulas}
-        />
-
-        <div className="flex min-w-0 flex-1 justify-center">
-          <div className="w-full max-w-4xl">
-            <h1 className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
-              {calculator.title}
-            </h1>
-            <p className="mt-2 text-neutral-600 dark:text-neutral-400">{calculator.description}</p>
-
-            <div className="mt-8">
-              <CalculatorBody component={calculatorComponent} />
-            </div>
-          </div>
-        </div>
+      <div className="mt-8">
+        <CalculatorBody component={calculatorComponentFor(section.id, calculator.id)} />
       </div>
-    </div>
+    </PaginaUnidad>
   )
 }

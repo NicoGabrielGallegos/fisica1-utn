@@ -225,9 +225,8 @@ export default function DensidadSimulation() {
 
   return (
     <div className="space-y-6">
-      <div className={CAJA}>
-        <h2 className={ROTULO}>Cuerpo</h2>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+      <div>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
           {defSolido.nombre} · cuanto más denso, más opaco se dibuja · tocá una magnitud para escribir su valor
         </p>
         <div className="mt-3">
@@ -249,7 +248,7 @@ export default function DensidadSimulation() {
             <CuerpoGeometrico solido={cuerpo.solido} opacidad={opacidadPorDensidad(densidad)} medida={medida} />
           </Escena>
         </div>
-        <div className="mt-5 border-t border-neutral-200 pt-5 dark:border-neutral-700">
+        <div className="mt-6">
           <div className="grid gap-6 lg:grid-cols-3">
             {ORDEN_MAGNITUDES.map((magnitud) => (
               <TarjetaMagnitud

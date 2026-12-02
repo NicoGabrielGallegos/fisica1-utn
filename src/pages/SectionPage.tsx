@@ -1,7 +1,7 @@
 import { InlineMath } from 'react-katex'
 import { Link, useParams } from 'react-router-dom'
-import Breadcrumb from '../components/Breadcrumb'
 import PageContainer from '../components/PageContainer'
+import PaginaUnidad from '../components/PaginaUnidad'
 import { calculatorsForSection } from '../data/calculators'
 import { formulasForSection } from '../data/formulas'
 import { sections } from '../data/sections'
@@ -55,10 +55,8 @@ export default function SectionPage() {
   const formulas = formulasForSection(section.id)
 
   return (
-    <PageContainer>
-      <Breadcrumb items={[{ label: 'Unidades', to: '/' }, { label: section.title }]} />
-
-      <span className="mt-4 block text-xs font-medium uppercase tracking-wide text-sky-600 dark:text-sky-400">
+    <PaginaUnidad migas={[{ label: 'Unidades', to: '/' }, { label: section.title }]}>
+      <span className="block text-xs font-medium uppercase tracking-wide text-sky-600 dark:text-sky-400">
         Unidad {section.order}
       </span>
       <h1 className="mt-1 text-2xl font-semibold text-neutral-900 dark:text-neutral-100">
@@ -142,6 +140,6 @@ export default function SectionPage() {
           </p>
         </Link>
       </section>
-    </PageContainer>
+    </PaginaUnidad>
   )
 }

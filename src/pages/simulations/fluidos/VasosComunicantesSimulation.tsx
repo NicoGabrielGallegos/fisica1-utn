@@ -943,9 +943,8 @@ export default function VasosComunicantesSimulation() {
 
   return (
     <div className="space-y-6">
-      <div className={CAJA}>
-        <h2 className={ROTULO}>Vasos comunicantes</h2>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+      <div>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
           Tocá la base o un tubo para editarlo o moverlo · arrastrá el punto rojo para medir la presión · arrastrá la
           superficie de un tubo para agregar o sacar líquido
         </p>
@@ -991,7 +990,7 @@ export default function VasosComunicantesSimulation() {
           </Escena>
         </div>
 
-        <div className={`mt-5 pt-5 ${SEPARADOR}`}>
+        <div className="mt-6">
           <div className="grid gap-6 lg:grid-cols-2">
             {(['g', 'pAtm'] as const).map((clave) => {
               const def = PARAMETROS[clave]

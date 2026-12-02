@@ -1,8 +1,7 @@
 import type { ComponentType } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import Breadcrumb from '../components/Breadcrumb'
-import CalculatorDrawer from '../components/CalculatorDrawer'
 import PageContainer from '../components/PageContainer'
+import PaginaUnidad from '../components/PaginaUnidad'
 import { calculatorsForSection } from '../data/calculators'
 import { formulas } from '../data/formulas'
 import { sections } from '../data/sections'
@@ -38,38 +37,29 @@ export default function SimulationPage() {
 
   const simulationFormulas = formulas.filter((formula) => simulation.formulaIds.includes(formula.id))
 
+  // Simulations use the whole width: the scene and the charts are the point of the page.
   return (
-    <div className="px-6 py-10">
-      <Breadcrumb
-        items={[
-          { label: 'Unidades', to: '/' },
-          { label: section.title, to: `/${section.id}` },
-          { label: simulation.title },
-        ]}
-      />
+    <PaginaUnidad
+      ancho="completo"
+      migas={[
+        { label: 'Unidades', to: '/' },
+        { label: section.title, to: `/${section.id}` },
+        { label: simulation.title },
+      ]}
+      menu={{
+        sectionId: section.id,
+        activeSimulationId: simulation.id,
+        simulations: simulationsForSection(section.id),
+        calculators: calculatorsForSection(section.id),
+        formulas: simulationFormulas,
+      }}
+    >
+      <h1 className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100">{simulation.title}</h1>
+      <p className="mt-2 max-w-4xl text-neutral-600 dark:text-neutral-400">{simulation.description}</p>
 
-      {/* Same layout as CalculatorPage: drawer hugging the left edge, content
-          centered in the remaining space. */}
-      <div className="mt-6 flex flex-col gap-8 md:flex-row md:items-start">
-        <CalculatorDrawer
-          sectionId={section.id}
-          activeSimulationId={simulation.id}
-          simulations={simulationsForSection(section.id)}
-          calculators={calculatorsForSection(section.id)}
-          formulas={simulationFormulas}
-        />
-
-        <div className="flex min-w-0 flex-1 justify-center">
-          <div className="w-full max-w-4xl">
-            <h1 className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100">{simulation.title}</h1>
-            <p className="mt-2 text-neutral-600 dark:text-neutral-400">{simulation.description}</p>
-
-            <div className="mt-8">
-              <SimulationBody component={simulationComponentFor(section.id, simulation.id)} />
-            </div>
-          </div>
-        </div>
+      <div className="mt-6">
+        <SimulationBody component={simulationComponentFor(section.id, simulation.id)} />
       </div>
-    </div>
+    </PaginaUnidad>
   )
 }

@@ -7,7 +7,7 @@ export default function Navbar() {
 
   return (
     <header className="border-b border-neutral-200 dark:border-neutral-800">
-      <div className="mx-auto flex max-w-6xl items-center gap-2 px-6 py-3">
+      <div className="flex items-center gap-2 px-4 py-3 sm:px-6">
         <nav className="flex flex-1 items-center gap-1 overflow-x-auto">
           <Link to="/" className="mr-4 shrink-0 font-semibold text-neutral-900 dark:text-neutral-100">
             Física 1
