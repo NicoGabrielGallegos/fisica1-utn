@@ -2,18 +2,19 @@ import { InlineMath } from 'react-katex'
 import NumberField from '../../../components/controles/NumberField'
 import UnitSelect from '../../../components/controles/UnitSelect'
 import { IconoCandado } from '../../../components/iconos'
-import type { Resolucion } from '../../../lib/cinematica/motor'
+import type { Eje, Resolucion } from '../../../lib/cinematica/motor'
 import { simboloDe, type Notacion } from '../../../lib/cinematica/notacion'
 import { valorDe } from '../../../lib/cinematica/pasos'
 import {
-  CAMPOS_INSTANTE,
-  CAMPOS_TRAMO,
+  camposInstante,
+  camposTramo,
   cantidadDeDatos,
   claveCelda,
   datosNecesarios,
   leerCelda,
   variableDeCelda,
   type Campo,
+  type CampoTramo,
   type Celda,
   type Planilla,
 } from '../../../lib/cinematica/planilla'
@@ -21,11 +22,27 @@ import { numeroLatex } from '../../../lib/formato'
 import { unitToLatex } from '../../../lib/units'
 import { aSI, CLASE_DE_CAMPO, factorDe, NOMBRE_CLASE, type ClaseUnidad, type Unidades } from './unidades'
 
-const COLUMNAS: readonly Campo[] = [...CAMPOS_INSTANTE, ...CAMPOS_TRAMO]
-const TITULO_COLUMNA: Record<Campo, string> = { t: 't', x: 'x', v: 'v', a: 'a', dt: '\\Delta t', dx: '\\Delta x' }
+const TITULO_CAMPO: Record<Campo, string> = {
+  t: 't',
+  x: 'x',
+  y: 'y',
+  vx: 'v_x',
+  vy: 'v_y',
+  dt: '\\Delta t',
+  dx: '\\Delta x',
+  dy: '\\Delta y',
+  ax: 'a_x',
+  ay: 'a_y',
+}
+/** In 1D the axis goes without saying. */
+const TITULO_1D: Partial<Record<Campo, string>> = { vx: 'v', ax: 'a' }
+/** 1D segment fields, in the order the sheet has always shown them. */
+const CAMPOS_TRAMO_1D: readonly CampoTramo[] = ['ax', 'dt', 'dx']
 
 /** Value a cell starts with when it becomes a datum and the engine had no value for it. */
-const VALOR_INICIAL: Record<Campo, number> = { t: 0, x: 0, v: 0, a: 0, dt: 1, dx: 0 }
+function valorInicial(campo: Campo): number {
+  return campo === 'dt' ? 1 : 0
+}
 
 function CeldaPlanilla({
   simbolo,
@@ -96,12 +113,18 @@ function CeldaPlanilla({
 }
 
 /**
- * The data sheet of a 1D body: the starting instant and one row per segment
- * (its a, Δt, Δx and the instant it ends at). Each cell is a datum (padlock
- * closed, editable) or left for the engine (padlock open, computed value or
- * "?" while it can't be computed).
+ * The data sheet of a body: the starting instant and the segments. Each cell
+ * is a datum (padlock closed, editable) or left for the engine (padlock open,
+ * computed value or "?" while it can't be computed).
+ *
+ * - In 1D each segment is one row: the instant it ends at (t, x, v) and its
+ *   own a, Δt, Δx.
+ * - In the plane each segment takes two rows aligned by column — its own
+ *   Δt, Δx, Δy, a_x, a_y and then the instant it ends at (t, x, y, v_x, v_y) —
+ *   so every column pairs a quantity with its change or rate.
  */
 export default function PlanillaDatos({
+  ejes,
   planilla,
   resolucion,
   unidades,
@@ -112,6 +135,7 @@ export default function PlanillaDatos({
   onQuitarTramo,
   onRaiz,
 }: {
+  ejes: readonly Eje[]
   planilla: Planilla
   resolucion: Resolucion
   unidades: Unidades
@@ -124,8 +148,9 @@ export default function PlanillaDatos({
   onQuitarTramo: (tramo: number) => void
   onRaiz: (tramo: number, raiz: number) => void
 }) {
-  const notacion: Notacion = { nTramos: planilla.tramos.length, conEje: false }
-  const necesarios = datosNecesarios(planilla)
+  const enPlano = ejes.length > 1
+  const notacion: Notacion = { nTramos: planilla.tramos.length, conEje: enPlano }
+  const necesarios = datosNecesarios(planilla, ejes.length)
   const datos = cantidadDeDatos(planilla)
 
   function celdaDe(c: Celda) {
@@ -142,7 +167,7 @@ export default function PlanillaDatos({
         conProblema={celdasConProblema.has(clave)}
         clase={CLASE_DE_CAMPO[c.campo]}
         unidades={unidades}
-        onAlternar={() => onCambiar(c, dato !== undefined ? undefined : (valor ?? VALOR_INICIAL[c.campo]), null)}
+        onAlternar={() => onCambiar(c, dato !== undefined ? undefined : (valor ?? valorInicial(c.campo)), null)}
         onCambiar={(v) => onCambiar(c, v, `celda-${clave}`)}
       />
     )
@@ -153,8 +178,33 @@ export default function PlanillaDatos({
     (p) => p.variable.magnitud === 'dt' && p.raices && p.raices.length > 1 && p.raizElegida !== undefined,
   )
 
-  const fila = 'grid grid-cols-[4.5rem_repeat(6,minmax(5.5rem,1fr))_1.5rem] items-stretch gap-1.5'
   const factorTiempo = factorDe('time', unidades)
+  const deInstante = camposInstante(ejes)
+  const deTramo = enPlano ? camposTramo(ejes) : CAMPOS_TRAMO_1D
+  const titulo = (campo: Campo) => (enPlano ? TITULO_CAMPO[campo] : (TITULO_1D[campo] ?? TITULO_CAMPO[campo]))
+  const conUnidad = (campo: Campo) => `${titulo(campo)}\\ (${unitToLatex(unidades[CLASE_DE_CAMPO[campo]])})`
+  const encabezados = enPlano
+    ? deInstante.map((campo, i) => `${conUnidad(campo)},\\ ${conUnidad(deTramo[i])}`)
+    : [...deInstante, ...deTramo].map(conUnidad)
+
+  const fila = enPlano
+    ? 'grid grid-cols-[4.5rem_repeat(5,minmax(6rem,1fr))_1.5rem] items-stretch gap-1.5'
+    : 'grid grid-cols-[4.5rem_repeat(6,minmax(5.5rem,1fr))_1.5rem] items-stretch gap-1.5'
+  const rotulo = 'self-center text-sm font-medium text-neutral-700 dark:text-neutral-300'
+  const botonQuitar = (k: number) =>
+    planilla.tramos.length > 1 ? (
+      <button
+        type="button"
+        onClick={() => onQuitarTramo(k)}
+        aria-label={`Quitar el tramo ${k + 1}`}
+        title="Quitar este tramo"
+        className="self-center rounded px-1 text-neutral-400 transition hover:text-red-600 dark:text-neutral-500 dark:hover:text-red-400"
+      >
+        ×
+      </button>
+    ) : (
+      <span />
+    )
 
   return (
     <div className="space-y-4">
@@ -173,43 +223,49 @@ export default function PlanillaDatos({
       </div>
 
       <div className="overflow-x-auto pb-1">
-        <div className="min-w-[40rem] space-y-1.5">
+        <div className={`${enPlano ? 'min-w-[42rem]' : 'min-w-[40rem]'} space-y-1.5`}>
           <div className={`${fila} text-xs text-neutral-500 dark:text-neutral-400`}>
             <span />
-            {COLUMNAS.map((campo) => (
-              <span key={campo} className="px-2">
-                <InlineMath math={`${TITULO_COLUMNA[campo]}\\ (${unitToLatex(unidades[CLASE_DE_CAMPO[campo]])})`} />
+            {encabezados.map((math) => (
+              <span key={math} className="px-2">
+                <InlineMath math={math} />
               </span>
             ))}
             <span />
           </div>
 
           <div className={fila}>
-            <span className="self-center text-sm font-medium text-neutral-700 dark:text-neutral-300">Inicio</span>
-            {CAMPOS_INSTANTE.map((campo) => celdaDe({ instante: 0, campo }))}
-            <span className="col-span-4" />
+            <span className={rotulo}>Inicio</span>
+            {deInstante.map((campo) => celdaDe({ instante: 0, campo }))}
+            {!enPlano && <span className="col-span-3" />}
+            <span />
           </div>
 
-          {planilla.tramos.map((_, k) => (
-            <div key={k} className={fila}>
-              <span className="self-center text-sm font-medium text-neutral-700 dark:text-neutral-300">Tramo {k + 1}</span>
-              {CAMPOS_INSTANTE.map((campo) => celdaDe({ instante: k + 1, campo }))}
-              {CAMPOS_TRAMO.map((campo) => celdaDe({ tramo: k, campo }))}
-              {planilla.tramos.length > 1 ? (
-                <button
-                  type="button"
-                  onClick={() => onQuitarTramo(k)}
-                  aria-label={`Quitar el tramo ${k + 1}`}
-                  title="Quitar este tramo"
-                  className="self-center rounded px-1 text-neutral-400 transition hover:text-red-600 dark:text-neutral-500 dark:hover:text-red-400"
-                >
-                  ×
-                </button>
-              ) : (
-                <span />
-              )}
-            </div>
-          ))}
+          {planilla.tramos.map((_, k) =>
+            enPlano ? (
+              <div key={k} className="space-y-1.5 border-t border-neutral-200 pt-1.5 dark:border-neutral-800">
+                <div className={fila}>
+                  <span className={rotulo}>Tramo {k + 1}</span>
+                  {deTramo.map((campo) => celdaDe({ tramo: k, campo }))}
+                  {botonQuitar(k)}
+                </div>
+                <div className={fila}>
+                  <span className="self-center pl-2 text-xs text-neutral-500 dark:text-neutral-400">
+                    {k === planilla.tramos.length - 1 ? 'Final' : `Instante ${k + 1}`}
+                  </span>
+                  {deInstante.map((campo) => celdaDe({ instante: k + 1, campo }))}
+                  <span />
+                </div>
+              </div>
+            ) : (
+              <div key={k} className={fila}>
+                <span className={rotulo}>Tramo {k + 1}</span>
+                {deInstante.map((campo) => celdaDe({ instante: k + 1, campo }))}
+                {deTramo.map((campo) => celdaDe({ tramo: k, campo }))}
+                {botonQuitar(k)}
+              </div>
+            ),
+          )}
         </div>
       </div>
 

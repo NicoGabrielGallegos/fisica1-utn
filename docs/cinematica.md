@@ -11,7 +11,7 @@ Las tres simulaciones previstas comparten el mismo motor. La diferencia entre el
 | Simulación | Escenario | Estado |
 | --- | --- | --- |
 | Movimiento en 1D | Una pista horizontal con regla. Varios cuerpos y gráficos x(t), v(t), a(t) por tramos. | Hecha |
-| Plano vertical (vista lateral) | a_y = −g fija por defecto (g editable). Piso en y = 0. Tiro vertical, caída libre y tiro oblicuo. | Pendiente |
+| Plano vertical (vista lateral) | a_y = −g por defecto (g editable). Piso en y = 0. Tiro vertical, caída libre y tiro oblicuo. | Hecha |
 | Plano xy (vista desde arriba) | Sin gravedad, aceleración vectorial libre. Se arrastra el cuerpo (posición) y la punta de la flecha (velocidad). | Pendiente |
 
 Orden de implementación: motor → 1D → plano vertical → plano xy.
@@ -75,6 +75,18 @@ Todas tienen un reloj (play, pausa y una barra para recorrer el tiempo), la tray
 - **Escena.** Un carril por cuerpo sobre la pista (`Escena` con `soloEjeX`: sin regla vertical). Cada carril muestra el rango recorrido en trazo tenue, marcas en las posiciones de cada instante y el cuerpo en el instante del reloj, con flechas de velocidad (verde) y aceleración (roja). Las flechas usan la misma escala para todos los cuerpos. Si x₀ es un dato, el punto hueco de inicio se arrastra.
 - **Gráficos.** x(t), v(t) y a(t), con una curva por cuerpo armada por tramos (así a(t) salta en vez de inclinarse), líneas guía en los cambios de tramo y una marca del instante del reloj (`FunctionChart` con `series`, `guias` e `instante`).
 
+## Plano vertical
+
+- **Misma planilla, dos ejes** (`src/lib/cinematica/planilla.ts`). Los campos llevan el eje en el nombre: `x`, `y`, `vx`, `vy` por instante y `dt`, `dx`, `dy`, `ax`, `ay` por tramo. La simulación 1D usa solo los de x. En el plano, cada tramo ocupa dos filas alineadas por columna (Δt / t, Δx / x, Δy / y, a_x / v_x, a_y / v_y), así cada columna junta una magnitud con su variación o su ritmo de cambio.
+- **Conteo de datos.** Hacen falta 1 + 2·(ejes) datos para el inicio y 1 + (ejes) por tramo: en el plano, 5 + 3 por tramo. El Δt es uno solo para los dos ejes.
+- **Gravedad.** Se elige g entre la de la Tierra (9,8 · 9,81 · 10 m/s²), la Luna, Marte, Venus y Júpiter, o se escribe un valor personalizado. Los tramos nuevos y los ejemplos arrancan con a_x = 0 y a_y = −g como datos, pero se pueden cambiar (un cohete con empuje). Al cambiar g se actualizan las a_y que valían −g; las demás quedan como están. g forma parte del historial de deshacer.
+- **Piso.** Se dibuja en y = 0 pero no detiene al cuerpo: el final de cada tramo lo deciden los datos (por ejemplo, y = 0 en el último tramo). Si la trayectoria pasa por debajo del piso, se avisa debajo de la planilla.
+- **Escena.** Vista de costado con las dos reglas. Cada cuerpo muestra su trayectoria completa en trazo tenue y la parte recorrida más marcada, los puntos donde cambia de tramo (t₀, t₁…), y las flechas de velocidad (con sus componentes punteadas, si se activan) y de aceleración. Si x₀ e y₀ son datos, el punto de inicio se arrastra; si v₀ₓ y v₀ᵧ son datos, también se arrastra la punta de la flecha de lanzamiento, que muestra el módulo y el ángulo. Con las componentes visibles, las de v₀ se arrastran cada una sobre su eje (la que sea un dato). El cuerpo también se arrastra: mueve todo el movimiento (su punto de inicio), así el inicio se puede mover aunque el cuerpo esté encima. Al arrastrar cualquiera de estas cosas, la cámara deja de seguir al movimiento (como si se la hubiera movido a mano); si no, contra un borde la cámara perseguiría a la trayectoria mientras la trayectoria persigue al mouse. Los valores arrastrados se redondean a 1/20 del paso de la grilla visible.
+- **Orden de dibujo.** Por capas, para todos los cuerpos a la vez: trayectorias, punto de inicio, flecha de lanzamiento, aceleración, velocidad (y sus componentes) encima de la aceleración, los cuerpos encima de todas las flechas, y por último las manijas.
+- **Flechas de velocidad a escala.** Están en las mismas unidades que las reglas: la flecha termina donde estaría el cuerpo 1 s después si siguiera con esa velocidad (1 m/s ↔ 1 m, siempre en SI, aunque se muestren otras unidades). Así crecen y se achican con el zoom, y la punta de la flecha se lee directo en las reglas: si sale del origen y termina en (10, 20), v₀ = (10, 20) m/s. Puede quedar fuera de la vista; no se reescala para que entre. La flecha de aceleración sigue con una escala en pantalla, relativa a la mayor aceleración.
+- **Gráficos.** x, y, v_x, v_y, a_x y a_y en función del tiempo, en dos columnas (eje x a la izquierda, eje y a la derecha).
+- **Código compartido con 1D:** la lista de cuerpos, el reloj, la caja de datos con los mensajes del motor y la caja de cálculo (`src/pages/simulations/cinematica/`).
+
 ## Pendientes y a futuro
 
 - **Resolvedor numérico para incógnitas solapadas.** La propagación no resuelve los problemas donde las incógnitas quedan acopladas entre bloques: ningún bloque tiene tres datos por sí solo, pero el sistema completo sí está determinado. Ejemplos:
@@ -85,3 +97,5 @@ Todas tienen un reloj (play, pausa y una barra para recorrer el tiempo), la tray
 - **Saltos de velocidad entre tramos** (rebotes, choques): por ahora la velocidad es siempre continua.
 - **Problemas de encuentro** entre cuerpos: se encaran una vez que el motor y los gráficos funcionen bien con un solo cuerpo y varios tramos.
 - Las calculadoras actuales de MRU, MRUV, tiro y encuentro podrían usar este motor más adelante.
+- Elegir la unidad de las reglas de la escena y de los gráficos (hoy la escena elige sola entre mm, cm, m y km según el zoom, y las flechas de velocidad son siempre 1 m/s ↔ 1 m).
+- En el plano vertical, cargar la velocidad inicial como módulo y ángulo (hoy se cargan las componentes, o se arrastra la flecha).

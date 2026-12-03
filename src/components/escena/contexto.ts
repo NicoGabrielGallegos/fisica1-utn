@@ -21,6 +21,12 @@ export interface EscenaApi {
   ruta: (puntos: readonly Punto[], cerrada?: boolean) => string
   /** World coordinates of a pointer event's client position (for dragging). */
   aMundo: (clientX: number, clientY: number) => Punto | null
+  /**
+   * Stops auto-framing and keeps the current view, as if the user had panned.
+   * For drags that change the content itself: otherwise, near an edge, the
+   * camera would chase the content while the content chases the mouse.
+   */
+  fijarCamara: () => void
 }
 
 export const EscenaContext = createContext<EscenaApi | null>(null)

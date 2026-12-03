@@ -250,6 +250,7 @@ export default function Escena({
       const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse())
       return [marco.xMin + p.x / escala, marco.yMax - p.y / escala]
     },
+    fijarCamara: () => pasarAManual(vistaRef.current),
   }
 
   return (

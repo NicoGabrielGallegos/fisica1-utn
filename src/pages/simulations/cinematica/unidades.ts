@@ -23,10 +23,14 @@ export const NOMBRE_CLASE: Record<ClaseUnidad, string> = {
 export const CLASE_DE_CAMPO: Record<Campo, ClaseUnidad & UnitKind> = {
   t: 'time',
   x: 'length',
-  v: 'speed',
-  a: 'acceleration',
+  y: 'length',
+  vx: 'speed',
+  vy: 'speed',
   dt: 'time',
   dx: 'length',
+  dy: 'length',
+  ax: 'acceleration',
+  ay: 'acceleration',
 }
 
 /**

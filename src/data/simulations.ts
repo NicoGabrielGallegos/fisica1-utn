@@ -23,7 +23,7 @@ export const simulations: Simulation[] = [
     sectionId: 'cinematica',
     title: 'Tiro vertical y oblicuo',
     description: 'Vista lateral con gravedad: caída libre, tiro vertical y tiro oblicuo, por tramos.',
-    available: false,
+    available: true,
     formulaIds: ['tiro-oblicuo-x', 'tiro-oblicuo-y'],
   },
   {

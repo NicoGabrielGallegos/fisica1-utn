@@ -17,8 +17,8 @@ import {
 
 /** Starts at 4 m/s, speeds up at 1.5 m/s² for 4 s, then brakes at 2.5 m/s² until it stops. */
 const ARRANCA_Y_FRENA: Planilla = {
-  inicio: { t: 0, x: 0, v: 4 },
-  tramos: [{ datos: { a: 1.5, dt: 4 } }, { datos: { a: -2.5, v: 0 } }],
+  inicio: { t: 0, x: 0, vx: 4 },
+  tramos: [{ datos: { ax: 1.5, dt: 4 } }, { datos: { ax: -2.5, vx: 0 } }],
 }
 
 describe('planilla', () => {
@@ -54,10 +54,42 @@ describe('planilla', () => {
   it('escribe y borra celdas sin tocar las demás', () => {
     const p = escribirCelda(ARRANCA_Y_FRENA, { tramo: 1, campo: 'dt' }, 3)
     expect(leerCelda(p, { tramo: 1, campo: 'dt' })).toBe(3)
-    expect(leerCelda(p, { instante: 2, campo: 'v' })).toBe(0)
-    const q = escribirCelda(p, { instante: 0, campo: 'v' }, undefined)
-    expect(leerCelda(q, { instante: 0, campo: 'v' })).toBeUndefined()
-    expect(leerCelda(ARRANCA_Y_FRENA, { instante: 0, campo: 'v' })).toBe(4)
+    expect(leerCelda(p, { instante: 2, campo: 'vx' })).toBe(0)
+    const q = escribirCelda(p, { instante: 0, campo: 'vx' }, undefined)
+    expect(leerCelda(q, { instante: 0, campo: 'vx' })).toBeUndefined()
+    expect(leerCelda(ARRANCA_Y_FRENA, { instante: 0, campo: 'vx' })).toBe(4)
+  })
+})
+
+/** Thrown at (15, 20) m/s from the ground, until it lands back on it. */
+const TIRO_OBLICUO: Planilla = {
+  inicio: { t: 0, x: 0, y: 0, vx: 15, vy: 20 },
+  tramos: [{ datos: { ax: 0, ay: -10, y: 0 } }],
+}
+
+describe('planilla en el plano', () => {
+  it('acopla los ejes por el Δt compartido', () => {
+    const r = resolverCuerpo(datosDePlanilla(TIRO_OBLICUO, ['x', 'y']))
+    expect(r.completo).toBe(true)
+    // Δt from the y axis (landing), then the range along x.
+    expect(r.tramos[0].dt).toBeCloseTo(4)
+    expect(r.tramos[0].ejes.x?.xf).toBeCloseTo(60)
+    expect(r.tramos[0].ejes.y?.vf).toBeCloseTo(-20)
+  })
+
+  it('cuenta 5 datos para el inicio y 3 por tramo', () => {
+    expect(datosNecesarios(TIRO_OBLICUO, 2)).toBe(8)
+    expect(cantidadDeDatos(TIRO_OBLICUO)).toBe(8)
+  })
+
+  it('cada campo del eje y va a su variable y vuelve', () => {
+    expect(variableDeCelda({ instante: 1, campo: 'y' })).toEqual({ tramo: 0, eje: 'y', magnitud: 'xf' })
+    expect(variableDeCelda({ instante: 0, campo: 'vy' })).toEqual({ tramo: 0, eje: 'y', magnitud: 'v0' })
+    expect(variableDeCelda({ tramo: 0, campo: 'dy' })).toEqual({ tramo: 0, eje: 'y', magnitud: 'dx' })
+    expect(variableDeCelda({ tramo: 0, campo: 'ay' })).toEqual({ tramo: 0, eje: 'y', magnitud: 'a' })
+    expect(celdaDeVariable({ tramo: 1, eje: 'y', magnitud: 'v0' })).toEqual({ instante: 1, campo: 'vy' })
+    expect(celdaDeVariable({ tramo: 0, eje: 'y', magnitud: 'a' })).toEqual({ tramo: 0, campo: 'ay' })
+    expect(celdaDeVariable({ tramo: 0, magnitud: 'tf' })).toEqual({ instante: 1, campo: 't' })
   })
 })
 
@@ -101,7 +133,7 @@ describe('pasos', () => {
 
   it('muestra la cuadrática con la incógnita sin reemplazar', () => {
     const s = resolverCuerpo(
-      datosDePlanilla({ inicio: { t: 0, x: 0, v: 10 }, tramos: [{ datos: { a: -2, x: 16 } }] }),
+      datosDePlanilla({ inicio: { t: 0, x: 0, vx: 10 }, tramos: [{ datos: { ax: -2, x: 16 } }] }),
     )
     const paso = s.pasos.find((p) => p.formula === 'dt_cuadratica_v0')!
     const latex = pasoLatex(paso, s.tramos, { nTramos: 1, conEje: false })!
@@ -114,7 +146,7 @@ describe('pasos', () => {
 describe('extremos', () => {
   it('incluye el punto de retorno', () => {
     // Up at 10 m/s against −2 m/s² for 8 s: turns around at x = 25 m and ends at 16 m.
-    const r = resolverCuerpo(datosDePlanilla({ inicio: { t: 0, x: 0, v: 10 }, tramos: [{ datos: { a: -2, dt: 8 } }] }))
+    const r = resolverCuerpo(datosDePlanilla({ inicio: { t: 0, x: 0, vx: 10 }, tramos: [{ datos: { ax: -2, dt: 8 } }] }))
     const m = movimientoDe(r, ['x'])!
     const [min, max] = m.extremos('x')
     expect(min).toBeCloseTo(0)

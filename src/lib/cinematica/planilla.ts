@@ -1,24 +1,23 @@
-import type { DatosCuerpo, DatosEje, DatosTramo, Eje, Variable } from './motor'
+import type { DatosCuerpo, DatosEje, DatosTramo, Eje, MagnitudEje, Problema, Variable } from './motor'
 
 /**
- * The data sheet of a body in 1D, as the simulation shows it: the starting
- * instant (t, x, v) and, per segment, its own quantities (a, Δt, Δx) plus the
- * instant it ends at. Every engine variable appears exactly once: a
- * segment's start is the previous one's end (see notacion.ts), so continuity
- * can never be contradicted from here.
+ * The data sheet of a body, as the simulations show it: the starting instant
+ * (t and, per axis, position and velocity) and, per segment, its own
+ * quantities (Δt and, per axis, displacement and acceleration) plus the
+ * instant it ends at. Every engine variable appears exactly once: a segment's
+ * start is the previous one's end (see notacion.ts), so continuity can never
+ * be contradicted from here.
  *
- * Each cell is either a datum (it has a value) or left for the engine.
+ * The same sheet serves 1D (only the x fields) and the vertical plane (x and
+ * y). Each cell is either a datum (it has a value) or left for the engine.
  */
 
-export type CampoInstante = 't' | 'x' | 'v'
-export type CampoTramo = 'a' | 'dt' | 'dx'
+export type CampoInstante = 't' | 'x' | 'y' | 'vx' | 'vy'
+export type CampoTramo = 'dt' | 'dx' | 'dy' | 'ax' | 'ay'
 export type Campo = CampoInstante | CampoTramo
 
-export const CAMPOS_INSTANTE: readonly CampoInstante[] = ['t', 'x', 'v']
-export const CAMPOS_TRAMO: readonly CampoTramo[] = ['a', 'dt', 'dx']
-
 export interface PlanillaTramo {
-  /** a, Δt, Δx of the segment and t, x, v of the instant it ends at. */
+  /** Δt, Δx, a… of the segment and t, x, v… of the instant it ends at. */
   datos: Partial<Record<Campo, number>>
   /** Which root to use if Δt comes out of a quadratic. */
   raiz?: number
@@ -32,12 +31,32 @@ export interface Planilla {
 /** Instant `indice` (0 = start, k = end of segment k) or the k-th segment (from 0). */
 export type Celda = { instante: number; campo: CampoInstante } | { tramo: number; campo: CampoTramo }
 
-export function esCampoInstante(campo: Campo): campo is CampoInstante {
-  return campo === 't' || campo === 'x' || campo === 'v'
+/** The engine quantity behind each field, and its axis (none for the times). */
+const CAMPOS: Record<Campo, { eje?: Eje; inicio: string; fin?: string }> = {
+  t: { inicio: 't0', fin: 'tf' },
+  x: { eje: 'x', inicio: 'x0', fin: 'xf' },
+  y: { eje: 'y', inicio: 'x0', fin: 'xf' },
+  vx: { eje: 'x', inicio: 'v0', fin: 'vf' },
+  vy: { eje: 'y', inicio: 'v0', fin: 'vf' },
+  dt: { inicio: 'dt' },
+  dx: { eje: 'x', inicio: 'dx' },
+  dy: { eje: 'y', inicio: 'dx' },
+  ax: { eje: 'x', inicio: 'a' },
+  ay: { eje: 'y', inicio: 'a' },
 }
 
-export function celda(fila: number, campo: Campo): Celda {
-  return esCampoInstante(campo) ? { instante: fila + 1, campo } : { tramo: fila, campo }
+/** Fields of an instant along the given axes: t, then positions, then velocities. */
+export function camposInstante(ejes: readonly Eje[]): CampoInstante[] {
+  return ['t', ...ejes, ...ejes.map((e) => `v${e}` as const)]
+}
+
+/** Fields of a segment along the given axes: Δt, then displacements, then accelerations. */
+export function camposTramo(ejes: readonly Eje[]): CampoTramo[] {
+  return ['dt', ...ejes.map((e) => `d${e}` as const), ...ejes.map((e) => `a${e}` as const)]
+}
+
+export function esCampoInstante(campo: Campo): campo is CampoInstante {
+  return campo === 't' || campo === 'x' || campo === 'y' || campo === 'vx' || campo === 'vy'
 }
 
 export function claveCelda(c: Celda): string {
@@ -65,66 +84,82 @@ export function escribirCelda(p: Planilla, c: Celda, valor: number | undefined):
   }
 }
 
-const MAGNITUD_INICIO = { t: 't0', x: 'x0', v: 'v0' } as const
-const MAGNITUD_FIN = { t: 'tf', x: 'xf', v: 'vf' } as const
+function variable(tramo: number, eje: Eje | undefined, magnitud: string): Variable {
+  return eje === undefined
+    ? { tramo, magnitud: magnitud as 't0' | 'tf' | 'dt' }
+    : { tramo, eje, magnitud: magnitud as MagnitudEje }
+}
 
-export function variableDeCelda(c: Celda, eje: Eje = 'x'): Variable {
-  if ('instante' in c) {
-    if (c.instante === 0) {
-      const magnitud = MAGNITUD_INICIO[c.campo]
-      return magnitud === 't0' ? { tramo: 0, magnitud } : { tramo: 0, eje, magnitud }
-    }
-    const magnitud = MAGNITUD_FIN[c.campo]
-    return magnitud === 'tf' ? { tramo: c.instante - 1, magnitud } : { tramo: c.instante - 1, eje, magnitud }
-  }
-  return c.campo === 'dt' ? { tramo: c.tramo, magnitud: 'dt' } : { tramo: c.tramo, eje, magnitud: c.campo }
+export function variableDeCelda(c: Celda): Variable {
+  const { eje, inicio, fin } = CAMPOS[c.campo]
+  if ('instante' in c) return c.instante === 0 ? variable(0, eje, inicio) : variable(c.instante - 1, eje, fin!)
+  return variable(c.tramo, eje, inicio)
 }
 
 /** The cell that shows a variable: a segment's start is shown as the previous segment's end. */
 export function celdaDeVariable(v: Variable): Celda {
-  switch (v.magnitud) {
-    case 't0':
-      return { instante: v.tramo, campo: 't' }
-    case 'x0':
-      return { instante: v.tramo, campo: 'x' }
-    case 'v0':
-      return { instante: v.tramo, campo: 'v' }
-    case 'tf':
-      return { instante: v.tramo + 1, campo: 't' }
-    case 'xf':
-      return { instante: v.tramo + 1, campo: 'x' }
-    case 'vf':
-      return { instante: v.tramo + 1, campo: 'v' }
-    default:
-      return { tramo: v.tramo, campo: v.magnitud }
+  const campo = (Object.keys(CAMPOS) as Campo[]).find((c) => {
+    const { eje, inicio, fin } = CAMPOS[c]
+    return eje === v.eje && (inicio === v.magnitud || fin === v.magnitud)
+  })!
+  if (esCampoInstante(campo)) {
+    const esInicio = CAMPOS[campo].inicio === v.magnitud
+    return { instante: esInicio ? v.tramo : v.tramo + 1, campo }
   }
+  return { tramo: v.tramo, campo }
 }
 
-/** The engine's input for a sheet, along axis `eje`. */
-export function datosDePlanilla(p: Planilla, eje: Eje = 'x'): DatosCuerpo {
+/** The engine's input for a sheet, along the given axes. */
+export function datosDePlanilla(p: Planilla, ejes: readonly Eje[] = ['x']): DatosCuerpo {
   const tramos: DatosTramo[] = p.tramos.map((t, i) => {
-    const ejeDatos: DatosEje = { a: t.datos.a, dx: t.datos.dx, xf: t.datos.x, vf: t.datos.v }
-    if (i === 0) Object.assign(ejeDatos, { x0: p.inicio.x, v0: p.inicio.v })
+    const porEje: Partial<Record<Eje, DatosEje>> = {}
+    for (const eje of ejes) {
+      const datos: DatosEje = {
+        a: t.datos[`a${eje}`],
+        dx: t.datos[`d${eje}`],
+        xf: t.datos[eje],
+        vf: t.datos[`v${eje}`],
+      }
+      if (i === 0) Object.assign(datos, { x0: p.inicio[eje], v0: p.inicio[`v${eje}`] })
+      porEje[eje] = sinIndefinidos(datos)
+    }
     return {
       t0: i === 0 ? p.inicio.t : undefined,
       tf: t.datos.t,
       dt: t.datos.dt,
-      ejes: { [eje]: sinIndefinidos(ejeDatos) },
+      ejes: porEje,
       raiz: t.raiz,
     }
   })
-  return { ejes: [eje], tramos }
+  return { ejes, tramos }
 }
 
 function sinIndefinidos<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
 }
 
-/** How many data a 1D sheet needs to determine the motion: 3 for the start and 2 per segment. */
-export function datosNecesarios(p: Planilla): number {
-  return 3 + 2 * p.tramos.length
+/**
+ * How many data a sheet needs to determine the motion: the start time plus
+ * position and velocity per axis, and per segment its Δt plus one more datum
+ * per axis (each axis's MRUV block has two equations for three unknowns).
+ * 1D: 3 + 2 per segment; 2D: 5 + 3 per segment.
+ */
+export function datosNecesarios(p: Planilla, nEjes = 1): number {
+  return 1 + 2 * nEjes + (1 + nEjes) * p.tramos.length
 }
 
 export function cantidadDeDatos(p: Planilla): number {
   return Object.keys(p.inicio).length + p.tramos.reduce((s, t) => s + Object.keys(t.datos).length, 0)
+}
+
+/** The cells to highlight for a problem of the engine. */
+export function celdasDeProblema(p: Problema): string[] {
+  switch (p.tipo) {
+    case 'contradiccion':
+      return p.variables.map((v) => claveCelda(celdaDeVariable(v)))
+    case 'tiempo-negativo':
+      return [claveCelda({ tramo: p.tramo, campo: 'dt' })]
+    case 'sin-solucion':
+      return []
+  }
 }
