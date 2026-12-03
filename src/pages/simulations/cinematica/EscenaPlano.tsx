@@ -3,6 +3,7 @@ import Arrastrable from '../../../components/escena/Arrastrable'
 import type { ColorCuerpo } from '../../../components/escena/coloresCuerpos'
 import { useEscena, type Punto } from '../../../components/escena/contexto'
 import type { Movimiento } from '../../../lib/cinematica/movimiento'
+import type { Visibles } from './comun'
 
 const RADIO_CUERPO = 9
 /** Samples per segment when drawing a trajectory. */
@@ -34,7 +35,16 @@ export interface CuerpoEnPlano {
   etiquetaV0: string
   etiquetaV0x: string
   etiquetaV0y: string
+  /** Which arrows to draw. */
+  ver: Omit<Visibles, 'destacados' | 'extremos'>
+  /** Points marked from the path's panel, with their label (coordinates). */
+  destacados: { punto: Punto; texto: string }[]
+  /** Local maxima and minima of the height, if shown: dots whose label (coordinates) appears on hover. */
+  extremos: { punto: Punto; texto: string; tipo: 'maximo' | 'minimo' }[]
+  /** Thicker path: it's the body whose data is shown below. */
   seleccionado: boolean
+  /** What of it is open in the side panel, to highlight it. */
+  resaltado: 'cuerpo' | 'recorrido' | null
 }
 
 /** Arrow from (x, y) along (dx, dy), all in SVG units but with dy pointing up. */
@@ -137,7 +147,9 @@ function trayectoria(m: Movimiento, desde: number, hasta: number): Punto[] {
  * the points where its segments change, the body at time `t` with its
  * velocity (green, with dashed components if asked) and acceleration (red),
  * and the launch arrow v₀, whose tip (and components, when shown) can be
- * dragged.
+ * dragged. Each body's panel says which arrows to draw. Touching a body or
+ * its path opens its panel; points marked there are drawn with their
+ * coordinates and dashed lines to the ground and to the left ruler.
  *
  * Everything is drawn in layers across all bodies, so no body's arrows cover
  * another body: paths, then arrows (acceleration under velocity), then the
@@ -150,26 +162,26 @@ function trayectoria(m: Movimiento, desde: number, hasta: number): Punto[] {
 export default function EscenaPlano({
   cuerpos,
   t,
-  pixelesPorAceleracion,
-  componentes,
   onMoverInicio,
   onMoverVelocidad,
   onMoverComponente,
   onSeleccionar,
+  onTocarRecorrido,
 }: {
   cuerpos: CuerpoEnPlano[]
   t: number
-  pixelesPorAceleracion: number
-  /** Show the velocity's x and y components as dashed arrows. */
-  componentes: boolean
   onMoverInicio: (id: string, p: Punto) => void
   onMoverVelocidad: (id: string, v: Punto) => void
   onMoverComponente: (id: string, componente: 'vx' | 'vy', valor: number) => void
+  /** Touching a body (or grabbing anything of it). */
   onSeleccionar: (id: string) => void
+  onTocarRecorrido: (id: string) => void
 }) {
   const { marco, escala, paso, px, py, ruta, fijarCamara } = useEscena()
   /** SVG units per (m/s) of the velocity arrows. */
   const pixelesPorVelocidad = SEGUNDOS_FLECHA * escala
+  /** SVG units per (m/s²): also to the rulers' scale, a·(1 s)² long (1 m/s² ↔ 1 m). */
+  const pixelesPorAceleracion = SEGUNDOS_FLECHA * SEGUNDOS_FLECHA * escala
   /**
    * Dragged values snap to a twentieth of the grid step on screen: fine
    * enough to place things, and a click that jiggles a pixel leaves a round
@@ -203,8 +215,8 @@ export default function EscenaPlano({
       puntaV0,
       puntaV0x: [puntaV0[0], inicio[1]] as Punto,
       puntaV0y: [inicio[0], puntaV0[1]] as Punto,
-      /** The launch arrow is shown for the body being edited (or the only one) when some component is a datum. */
-      conLanzamiento: (c.v0xDato || c.v0yDato) && (c.seleccionado || cuerpos.length === 1),
+      conLanzamiento: c.ver.velocidadInicial,
+      componentes: c.ver.componentes,
       agarrar: () => onSeleccionar(c.id),
     }
   })
@@ -233,10 +245,23 @@ export default function EscenaPlano({
       />
 
       {/* Paths: the whole one, faint, and the part travelled up to t; and the instants. */}
-      {capa(({ c }) => (
+      {capa(({ c }) => {
+        const completa = ruta(trayectoria(c.movimiento, c.movimiento.t0, c.movimiento.tf))
+        return (
         <>
+          {/* Selection highlight, violet as in the hydrostatics scenes. */}
+          {c.resaltado === 'recorrido' && (
+            <path
+              d={completa}
+              className="stroke-violet-500/40 dark:stroke-violet-400/40"
+              strokeWidth={10}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              fill="none"
+            />
+          )}
           <path
-            d={ruta(trayectoria(c.movimiento, c.movimiento.t0, c.movimiento.tf))}
+            d={completa}
             className={`${c.color.trazo} opacity-30`}
             strokeWidth={c.seleccionado ? 3 : 2}
             strokeLinejoin="round"
@@ -257,8 +282,90 @@ export default function EscenaPlano({
               </text>
             </g>
           ))}
+          {/* Wide and invisible, so the thin path is easy to touch. */}
+          <path
+            d={completa}
+            stroke="transparent"
+            strokeWidth={14}
+            strokeLinejoin="round"
+            fill="none"
+            pointerEvents="stroke"
+            className="cursor-pointer"
+            onPointerDown={(e) => {
+              e.stopPropagation()
+              onTocarRecorrido(c.id)
+            }}
+          >
+            <title>Recorrido del cuerpo {c.nombre}: tocalo para ver sus puntos</title>
+          </path>
         </>
-      ))}
+        )
+      })}
+
+      {/* Points marked from the path's panel: dashed lines to the ground and to the left ruler, and coordinates. */}
+      {capa(({ c }) =>
+        c.destacados.map(({ punto: [x, y], texto }) => (
+          <g key={texto}>
+            <path
+              d={`M${px(x)},${py(y)}V${py(0)}M${px(x)},${py(y)}H${px(marco.xMin)}`}
+              className={c.color.trazo}
+              strokeWidth={1}
+              strokeDasharray="4 3"
+              opacity={0.7}
+            />
+            <circle cx={px(x)} cy={py(y)} r={4} className={`${c.color.relleno} stroke-white dark:stroke-neutral-950`} strokeWidth={1.5} />
+            {/* Under the point: the instant's own label (t₁…) is above it. */}
+            <text
+              x={px(x) + 8}
+              y={py(y) + 16}
+              fontSize={10}
+              paintOrder="stroke"
+              strokeWidth={3}
+              strokeLinejoin="round"
+              className="fill-neutral-800 stroke-white dark:fill-neutral-100 dark:stroke-neutral-950"
+            >
+              {texto}
+            </text>
+          </g>
+        )),
+      )}
+
+      {/* Local maxima and minima of the height: just dots, with dashed lines and coordinates while hovered. */}
+      {capa(({ c }) =>
+        c.extremos.map(({ punto: [x, y], texto, tipo }, i) => (
+          <g
+            key={i}
+            className="group cursor-pointer"
+            onPointerDown={(e) => {
+              e.stopPropagation()
+              onTocarRecorrido(c.id)
+            }}
+          >
+            <path
+              d={`M${px(x)},${py(y)}V${py(0)}M${px(x)},${py(y)}H${px(marco.xMin)}`}
+              className={`${c.color.trazo} opacity-0 transition-opacity group-hover:opacity-70`}
+              strokeWidth={1}
+              strokeDasharray="4 3"
+              fill="none"
+              pointerEvents="none"
+            />
+            <circle cx={px(x)} cy={py(y)} r={10} fill="transparent" />
+            <circle cx={px(x)} cy={py(y)} r={4} className={`${c.color.relleno} stroke-white dark:stroke-neutral-950`} strokeWidth={1.5} />
+            <text
+              x={px(x) + 10}
+              y={tipo === 'maximo' ? py(y) - 10 : py(y) + 18}
+              fontSize={10}
+              paintOrder="stroke"
+              strokeWidth={3}
+              strokeLinejoin="round"
+              pointerEvents="none"
+              className="fill-neutral-800 stroke-white opacity-0 transition-opacity group-hover:opacity-100 dark:fill-neutral-100 dark:stroke-neutral-950"
+            >
+              {texto}
+            </text>
+          </g>
+        )),
+      )}
 
       {/* Where it starts: draggable when x₀ and y₀ are data. */}
       {capa(({ c, inicio: [x0, y0], agarrar }) =>
@@ -290,7 +397,7 @@ export default function EscenaPlano({
 
       {/* The launch arrow and, if asked, its components, with their values. */}
       {capa(
-        ({ c, inicio: [x0, y0], v0, puntaV0, puntaV0x, puntaV0y, conLanzamiento }) =>
+        ({ c, inicio: [x0, y0], v0, puntaV0, puntaV0x, puntaV0y, conLanzamiento, componentes }) =>
           conLanzamiento && (
             <>
               {componentes && (
@@ -350,8 +457,9 @@ export default function EscenaPlano({
 
       {/* Acceleration, then the velocity and its components on top of it. */}
       {capa(
-        ({ ahora: [x, y], a, fueraDeTiempo }) =>
-          !fueraDeTiempo && (
+        ({ c, ahora: [x, y], a, fueraDeTiempo }) =>
+          !fueraDeTiempo &&
+          c.ver.aceleracion && (
             <Vector
               x={px(x)}
               y={py(y)}
@@ -362,8 +470,9 @@ export default function EscenaPlano({
           ),
       )}
       {capa(
-        ({ ahora: [x, y], v, fueraDeTiempo }) =>
-          !fueraDeTiempo && (
+        ({ c, ahora: [x, y], v, fueraDeTiempo, componentes }) =>
+          !fueraDeTiempo &&
+          c.ver.velocidad && (
             <>
               {componentes && (
                 <>
@@ -381,12 +490,21 @@ export default function EscenaPlano({
         const [X, Y] = [px(ahora[0]), py(ahora[1])]
         const dibujo = (
           <g className={fueraDeTiempo ? 'opacity-40' : ''}>
+            {c.resaltado === 'cuerpo' && (
+              <circle
+                cx={X}
+                cy={Y}
+                r={RADIO_CUERPO + 5}
+                className="fill-violet-500/15 stroke-violet-500 dark:stroke-violet-400"
+                strokeWidth={2}
+              />
+            )}
             <circle
               cx={X}
               cy={Y}
               r={RADIO_CUERPO}
-              className={`${c.color.relleno} ${c.seleccionado ? 'stroke-neutral-900 dark:stroke-white' : 'stroke-white dark:stroke-neutral-950'}`}
-              strokeWidth={c.seleccionado ? 2 : 1.5}
+              className={`${c.color.relleno} stroke-white dark:stroke-neutral-950`}
+              strokeWidth={1.5}
             />
             <text x={X} y={Y + 3.5} textAnchor="middle" fontSize={10} fontWeight={600} className="pointer-events-none fill-white">
               {c.nombre}
@@ -425,7 +543,7 @@ export default function EscenaPlano({
 
       {/* Handles of the launch arrow and its components, over everything else. */}
       {capa(
-        ({ c, inicio: [x0, y0], puntaV0, puntaV0x, puntaV0y, conLanzamiento, agarrar }) =>
+        ({ c, inicio: [x0, y0], puntaV0, puntaV0x, puntaV0y, conLanzamiento, componentes, agarrar }) =>
           conLanzamiento && (
             <>
               {componentes && c.v0xDato && (

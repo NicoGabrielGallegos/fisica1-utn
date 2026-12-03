@@ -55,6 +55,11 @@ export function camposTramo(ejes: readonly Eje[]): CampoTramo[] {
   return ['dt', ...ejes.map((e) => `d${e}` as const), ...ejes.map((e) => `a${e}` as const)]
 }
 
+/** Value a cell starts with when it becomes a datum and the engine had no value for it. */
+export function valorInicialDeCampo(campo: Campo): number {
+  return campo === 'dt' ? 1 : 0
+}
+
 export function esCampoInstante(campo: Campo): campo is CampoInstante {
   return campo === 't' || campo === 'x' || campo === 'y' || campo === 'vx' || campo === 'vy'
 }

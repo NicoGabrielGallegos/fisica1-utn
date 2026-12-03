@@ -7,6 +7,12 @@ export interface TramoCompleto {
   ejes: Partial<Record<Eje, { x0: number; v0: number; a: number }>>
 }
 
+/** A turning point of one coordinate: a local maximum (a projectile's peak) or minimum. */
+export interface ExtremoLocal {
+  t: number
+  tipo: 'maximo' | 'minimo'
+}
+
 /**
  * The motion of a fully solved body as functions of absolute time. Outside
  * [t0, tf] the values are those of the nearest end (the body is simply not
@@ -22,6 +28,12 @@ export interface Movimiento {
   tramos: readonly TramoCompleto[]
   /** Lowest and highest coordinate reached along an axis, turning points included. */
   extremos: (eje: Eje) => [number, number]
+  /**
+   * Where the coordinate along an axis turns around, in time order. The ends
+   * of the motion don't count, nor does a velocity that only touches zero
+   * without changing sign.
+   */
+  extremosLocales: (eje: Eje) => ExtremoLocal[]
   tramoEn: (t: number) => number
   posicion: (eje: Eje, t: number) => number
   velocidad: (eje: Eje, t: number) => number
@@ -63,6 +75,11 @@ export function crearMovimiento(tramos: TramoCompleto[], ejes: readonly Eje[]): 
     return { e, s }
   }
 
+  function velocidad(eje: Eje, t: number) {
+    const { e, s } = evaluar(eje, t)
+    return e.v0 + e.a * s
+  }
+
   return {
     ejes,
     t0,
@@ -89,15 +106,36 @@ export function crearMovimiento(tramos: TramoCompleto[], ejes: readonly Eje[]): 
       }
       return [min, max]
     },
+    extremosLocales: (eje) => {
+      const duracion = tf - t0
+      const tolerancia = 1e-9 * Math.max(1, duracion)
+      /** How far to look on each side to tell a maximum from a minimum: far above float noise, well inside a segment. */
+      const vecindad = 1e-6 * duracion
+      const extremos: ExtremoLocal[] = []
+      for (const tramo of tramos) {
+        const e = tramo.ejes[eje]!
+        const dt = tramo.tf - tramo.t0
+        if (e.a === 0 || dt <= 0) continue
+        // The velocity is zero there; at a segment's end (a vertical throw split at v = 0) the
+        // next segment finds the same instant, hence the duplicate check.
+        const s = -e.v0 / e.a
+        if (s < -tolerancia || s > dt + tolerancia) continue
+        const t = tramo.t0 + Math.min(dt, Math.max(0, s))
+        if (t - t0 <= tolerancia || tf - t <= tolerancia) continue
+        if (extremos.some((x) => Math.abs(x.t - t) <= tolerancia)) continue
+        const antes = velocidad(eje, t - vecindad)
+        const despues = velocidad(eje, t + vecindad)
+        if (antes > 0 && despues < 0) extremos.push({ t, tipo: 'maximo' })
+        else if (antes < 0 && despues > 0) extremos.push({ t, tipo: 'minimo' })
+      }
+      return extremos
+    },
     tramoEn,
     posicion: (eje, t) => {
       const { e, s } = evaluar(eje, t)
       return e.x0 + e.v0 * s + 0.5 * e.a * s * s
     },
-    velocidad: (eje, t) => {
-      const { e, s } = evaluar(eje, t)
-      return e.v0 + e.a * s
-    },
+    velocidad,
     aceleracion: (eje, t) => evaluar(eje, t).e.a,
   }
 }

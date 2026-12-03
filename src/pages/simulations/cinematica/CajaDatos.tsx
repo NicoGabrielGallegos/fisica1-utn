@@ -43,6 +43,42 @@ function mensajeDe(p: Problema, notacion: Notacion): ReactNode {
   }
 }
 
+/** What the engine says about a body's data (missing, contradictory, impossible), plus extra notes; nothing if all is well. */
+export function MensajesDatos({
+  resolucion,
+  notacion,
+  avisos,
+  className = '',
+}: {
+  resolucion: Resolucion
+  notacion: Notacion
+  avisos?: ReactNode
+  className?: string
+}) {
+  const problemas = resolucion.problemas
+  const faltan = simbolosQueFaltan(resolucion, notacion)
+  if (problemas.length === 0 && faltan.length === 0 && !avisos) return null
+  return (
+    <div className={`space-y-2 ${className}`}>
+      {problemas.map((p, i) => (
+        <p
+          key={i}
+          className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+        >
+          {mensajeDe(p, notacion)}
+        </p>
+      ))}
+      {faltan.length > 0 && (
+        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+          Con estos datos no se puede calcular <InlineMath math={faltan.join(',\\ ')} />. Fijá algún otro valor (tocá su
+          candado).
+        </p>
+      )}
+      {avisos}
+    </div>
+  )
+}
+
 /**
  * The "Datos" box of a kinematics simulation: the selected body's sheet, the
  * tabs to switch bodies and what the engine says about the data (missing,
@@ -78,8 +114,6 @@ export default function CajaDatos({
   onRaiz: (tramo: number, raiz: number) => void
 }) {
   const notacion: Notacion = { nTramos: planilla.tramos.length, conEje: ejes.length > 1 }
-  const problemas = resolucion.problemas
-  const faltan = simbolosQueFaltan(resolucion, notacion)
 
   return (
     <div className={CAJA}>
@@ -98,7 +132,7 @@ export default function CajaDatos({
           planilla={planilla}
           resolucion={resolucion}
           unidades={unidades}
-          celdasConProblema={new Set(problemas.flatMap(celdasDeProblema))}
+          celdasConProblema={new Set(resolucion.problemas.flatMap(celdasDeProblema))}
           onUnidad={onUnidad}
           onCambiar={onCambiar}
           onAgregarTramo={onAgregarTramo}
@@ -106,25 +140,7 @@ export default function CajaDatos({
           onRaiz={onRaiz}
         />
       </div>
-      {(problemas.length > 0 || faltan.length > 0 || avisos) && (
-        <div className="mt-4 space-y-2">
-          {problemas.map((p, i) => (
-            <p
-              key={i}
-              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
-            >
-              {mensajeDe(p, notacion)}
-            </p>
-          ))}
-          {faltan.length > 0 && (
-            <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-              Con estos datos no se puede calcular <InlineMath math={faltan.join(',\\ ')} />. Fijá algún otro valor (tocá
-              su candado).
-            </p>
-          )}
-          {avisos}
-        </div>
-      )}
+      <MensajesDatos resolucion={resolucion} notacion={notacion} avisos={avisos} className="mt-4" />
     </div>
   )
 }

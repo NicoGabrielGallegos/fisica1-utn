@@ -77,6 +77,46 @@ describe('planilla en el plano', () => {
     expect(r.tramos[0].ejes.y?.vf).toBeCloseTo(-20)
   })
 
+  const movimientoEnPlano = (p: Planilla) => movimientoDe(resolverCuerpo(datosDePlanilla(p, ['x', 'y'])), ['x', 'y'])!
+
+  it('encuentra el punto más alto como máximo local', () => {
+    const m = movimientoEnPlano(TIRO_OBLICUO)
+    // v_y = 0 at t = 20/10 = 2 s, at y = 20·2 − 5·4 = 20 m and x = 30 m.
+    const extremos = m.extremosLocales('y')
+    expect(extremos).toHaveLength(1)
+    expect(extremos[0].tipo).toBe('maximo')
+    expect(extremos[0].t).toBeCloseTo(2)
+    expect(m.posicion('y', extremos[0].t)).toBeCloseTo(20)
+    expect(m.posicion('x', extremos[0].t)).toBeCloseTo(30)
+  })
+
+  it('los extremos del movimiento no son extremos locales', () => {
+    const caida: Planilla = { inicio: { t: 0, x: 0, y: 45, vx: 0, vy: 0 }, tramos: [{ datos: { ax: 0, ay: -10, y: 0 } }] }
+    expect(movimientoEnPlano(caida).extremosLocales('y')).toEqual([])
+  })
+
+  it('encuentra un mínimo', () => {
+    // Going down at 10 m/s, braked by an upward 10 m/s²: lowest at t = 1 s, y = 15 m.
+    const frenado: Planilla = { inicio: { t: 0, x: 0, y: 20, vx: 0, vy: -10 }, tramos: [{ datos: { ax: 0, ay: 10, dt: 2 } }] }
+    const m = movimientoEnPlano(frenado)
+    const extremos = m.extremosLocales('y')
+    expect(extremos).toHaveLength(1)
+    expect(extremos[0].tipo).toBe('minimo')
+    expect(m.posicion('y', extremos[0].t)).toBeCloseTo(15)
+  })
+
+  it('un máximo entre dos tramos se cuenta una vez', () => {
+    // Vertical throw split at the top (v_y = 0 ends the first segment).
+    const partido: Planilla = {
+      inicio: { t: 0, x: 0, y: 0, vx: 0, vy: 20 },
+      tramos: [{ datos: { ax: 0, ay: -10, vy: 0 } }, { datos: { ax: 0, ay: -10, y: 0 } }],
+    }
+    const extremos = movimientoEnPlano(partido).extremosLocales('y')
+    expect(extremos).toHaveLength(1)
+    expect(extremos[0].tipo).toBe('maximo')
+    expect(extremos[0].t).toBeCloseTo(2)
+  })
+
   it('cuenta 5 datos para el inicio y 3 por tramo', () => {
     expect(datosNecesarios(TIRO_OBLICUO, 2)).toBe(8)
     expect(cantidadDeDatos(TIRO_OBLICUO)).toBe(8)

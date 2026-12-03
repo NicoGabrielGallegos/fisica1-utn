@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import FunctionChart, { type SerieGrafico } from '../../../components/FunctionChart'
 import { COLORES_CUERPOS } from '../../../components/escena/coloresCuerpos'
 import type { Punto } from '../../../components/escena/contexto'
@@ -10,27 +10,38 @@ import { resolverCuerpo, type Eje } from '../../../lib/cinematica/motor'
 import { movimientoDe, type Movimiento } from '../../../lib/cinematica/movimiento'
 import type { Notacion } from '../../../lib/cinematica/notacion'
 import NumberField from '../../../components/controles/NumberField'
-import { datosDePlanilla, escribirCelda, type Celda, type Planilla } from '../../../lib/cinematica/planilla'
+import UnitSelect from '../../../components/controles/UnitSelect'
+import {
+  celdasDeProblema,
+  datosDePlanilla,
+  escribirCelda,
+  type Celda,
+  type Planilla,
+} from '../../../lib/cinematica/planilla'
 import { numeroLatex } from '../../../lib/formato'
 import { unitToLatex } from '../../../lib/units'
 import CajaCalculo from './CajaCalculo'
-import CajaDatos from './CajaDatos'
 import {
   CAJA,
   estadoDe,
   MAXIMO_CUERPOS,
   modeloDe,
   NOMBRES,
+  puntosDelRecorrido,
   ROTULO,
+  sinRuido,
   subindiceTexto,
+  VISIBLES_INICIALES,
   type CuerpoSim,
   type Modelo,
+  type Visibles,
 } from './comun'
 import ControlesReloj from './ControlesReloj'
 import { EJEMPLOS_PLANO, type EjemploPlano } from './ejemplosPlano'
 import EscenaPlano, { type CuerpoEnPlano } from './EscenaPlano'
-import ListaCuerpos, { PestaniasCuerpos } from './ListaCuerpos'
-import { factorDe, UNIDADES_SI, type ClaseUnidad, type Unidades } from './unidades'
+import ListaCuerpos from './ListaCuerpos'
+import { PanelCuerpo, PanelRecorrido } from './PanelesCuerpo'
+import { factorDe, NOMBRE_CLASE, UNIDADES_SI, type ClaseUnidad, type Unidades } from './unidades'
 
 const EJES = ['x', 'y'] as const
 
@@ -45,9 +56,6 @@ const GRAVEDADES = [
   { id: 'jupiter', nombre: 'Júpiter', g: 24.79 },
 ]
 const PERSONALIZADA = 'personalizada'
-
-/** Longest acceleration arrow on screen, SVG units. */
-const FLECHA_A_MAXIMA = 40
 
 /** The undoable state: the bodies and the gravity their segments were set up with. */
 interface ModeloPlano extends Modelo {
@@ -87,7 +95,11 @@ export default function PlanoVerticalSimulation() {
   const [seleccionadoId, setSeleccionadoId] = useState(cuerpos[0].id)
   const [unidades, setUnidades] = useState<Unidades>(UNIDADES_SI)
   const [ejemploId, setEjemploId] = useState(EJEMPLOS_PLANO[0].id)
-  const [componentes, setComponentes] = useState(false)
+  /** What the side panel shows: the general controls, or a body's own panel or its path's. */
+  const [seleccion, setSeleccion] = useState<{ tipo: 'cuerpo' | 'recorrido'; id: string } | null>(null)
+  /** Per body; not undoable (it's how the scene looks, not the problem). */
+  const [visibles, setVisibles] = useState<Record<string, Visibles>>({})
+  const vistaDe = (id: string) => visibles[id] ?? VISIBLES_INICIALES
   /** Whether the custom-gravity field was chosen, even if its value happens to match a preset. */
   const [gPersonalizada, setGPersonalizada] = useState(false)
   const siguienteId = useRef(10)
@@ -106,6 +118,15 @@ export default function PlanoVerticalSimulation() {
   })[]
   const seleccionado = resueltos.find((r) => r.id === seleccionadoId) ?? resueltos[0]
   const variosCuerpos = cuerpos.length > 1
+
+  // Esc goes back to the general panel.
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSeleccion(null)
+    }
+    window.addEventListener('keydown', alTeclear)
+    return () => window.removeEventListener('keydown', alTeclear)
+  }, [])
 
   // --- Time ---------------------------------------------------------------------
 
@@ -205,6 +226,21 @@ export default function PlanoVerticalSimulation() {
     if (cuerpos.length <= 1) return
     historial.registrar((m) => ({ ...m, cuerpos: m.cuerpos.filter((c) => c.id !== id) }), null)
     if (id === seleccionadoId) setSeleccionadoId(cuerpos.find((c) => c.id !== id)!.id)
+    if (seleccion?.id === id) setSeleccion(null)
+  }
+
+  function abrirPanel(tipo: 'cuerpo' | 'recorrido', id: string) {
+    setSeleccionadoId(id)
+    setSeleccion({ tipo, id })
+  }
+
+  function cambiarVisibles(id: string, cambio: Partial<Visibles>) {
+    setVisibles((v) => ({ ...v, [id]: { ...(v[id] ?? VISIBLES_INICIALES), ...cambio } }))
+  }
+
+  function destacar(id: string, clave: string, destacado: boolean) {
+    const actuales = vistaDe(id).destacados.filter((c) => c !== clave)
+    cambiarVisibles(id, { destacados: destacado ? [...actuales, clave] : actuales })
   }
 
   function cargarEjemplo(id: string) {
@@ -214,6 +250,8 @@ export default function PlanoVerticalSimulation() {
     const modelo = modeloDeEjemplo(ejemplo, g)
     historial.registrar(() => modelo, null)
     setSeleccionadoId(modelo.cuerpos[0].id)
+    setSeleccion(null)
+    setVisibles({})
     reloj.irA(Math.min(...modelo.cuerpos.map((c) => c.planilla.inicio.t ?? 0)))
   }
 
@@ -229,16 +267,16 @@ export default function PlanoVerticalSimulation() {
   const margen = 0.08 * Math.max(xMax - xMin, yMax - yMin) || 1
   const contenido = { xMin: xMin - margen, xMax: xMax + margen, yMin, yMax: yMax + margen }
 
-  const aMaxima = Math.max(
-    0,
-    ...completos.flatMap((r) => r.movimiento.tramos.map((tr) => Math.hypot(tr.ejes.x!.a, tr.ejes.y!.a))),
-  )
-
   const enPlano: CuerpoEnPlano[] = completos.map((r) => {
     const { inicio } = r.planilla
     const vx = r.movimiento.velocidad('x', r.movimiento.t0)
     const vy = r.movimiento.velocidad('y', r.movimiento.t0)
     const angulo = (Math.atan2(vy, vx) * 180) / Math.PI
+    const { destacados, extremos, ...ver } = vistaDe(r.id)
+    const coordenada = (v: number) => formatoCorto.format(sinRuido(v) * f('length'))
+    const coordenadas = (t: number) =>
+      `(${coordenada(r.movimiento.posicion('x', t))}; ${coordenada(r.movimiento.posicion('y', t))}) ${unidades.length}`
+    const puntoEn = (t: number): Punto => [r.movimiento.posicion('x', t), r.movimiento.posicion('y', t)]
     return {
       id: r.id,
       nombre: r.nombre,
@@ -251,7 +289,19 @@ export default function PlanoVerticalSimulation() {
       etiquetaV0: `${formatoCorto.format(Math.hypot(vx, vy) * f('speed'))} ${unidades.speed} · ${formatoCorto.format(angulo)}°`,
       etiquetaV0x: `${formatoCorto.format(vx * f('speed'))} ${unidades.speed}`,
       etiquetaV0y: `${formatoCorto.format(vy * f('speed'))} ${unidades.speed}`,
+      ver,
+      destacados: puntosDelRecorrido(r.movimiento)
+        .filter((p) => destacados.includes(p.clave))
+        .map((p) => ({ punto: puntoEn(p.t), texto: coordenadas(p.t) })),
+      extremos: extremos
+        ? r.movimiento.extremosLocales('y').map(({ t, tipo }) => ({
+            punto: puntoEn(t),
+            texto: `${tipo === 'maximo' ? 'máx.' : 'mín.'} ${coordenadas(t)}`,
+            tipo,
+          }))
+        : [],
       seleccionado: variosCuerpos && r.id === seleccionado.id,
+      resaltado: seleccion?.id === r.id ? seleccion.tipo : null,
     }
   })
 
@@ -295,13 +345,16 @@ export default function PlanoVerticalSimulation() {
     gPersonalizada ? PERSONALIZADA : (GRAVEDADES.find((p) => p.g === g)?.id ?? PERSONALIZADA)
   const claseSelect =
     'mt-1 block w-full rounded-md border border-neutral-300 bg-white px-2 py-2 text-sm text-neutral-700 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-300'
-  const panel = (
+  const enPanel = seleccion && resueltos.find((r) => r.id === seleccion.id)
+  const bajoElPiso = enPanel?.movimiento && enPanel.movimiento.extremos('y')[0] < -1e-9
+  const volver = () => setSeleccion(null)
+  const panelGeneral = (
     <div className="space-y-5">
       <ListaCuerpos
         cuerpos={resueltos}
         seleccionadoId={seleccionado.id}
         puedeAgregar={cuerpos.length < MAXIMO_CUERPOS}
-        onSeleccionar={setSeleccionadoId}
+        onSeleccionar={(id) => abrirPanel('cuerpo', id)}
         onQuitar={quitarCuerpo}
         onAgregar={agregarCuerpo}
       />
@@ -345,31 +398,88 @@ export default function PlanoVerticalSimulation() {
           </div>
         )}
         <span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">
-          Cada tramo nuevo empieza con una aceleración vertical de −g. Se puede cambiar en la planilla (por ejemplo, para un cohete).
+          Cada tramo nuevo empieza con una aceleración vertical de −g. Se puede cambiar en el panel de cada cuerpo (por
+          ejemplo, para un cohete).
+        </span>
+      </div>
+
+      <div>
+        <span className="text-xs font-medium text-neutral-700 dark:text-neutral-300">Unidades</span>
+        <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-2">
+          {(['length', 'time', 'speed', 'acceleration'] as const).map((clase) => (
+            <label key={clase} className="flex flex-col gap-1 text-xs text-neutral-500 dark:text-neutral-400">
+              {NOMBRE_CLASE[clase]}
+              <UnitSelect
+                kind={clase}
+                value={unidades[clase]}
+                onChange={(u) => setUnidades({ ...unidades, [clase]: u })}
+                ariaLabel={`Unidad de ${NOMBRE_CLASE[clase].toLowerCase()}`}
+              />
+            </label>
+          ))}
+        </div>
+        <span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">
+          Para los datos, las lecturas y los gráficos. Las reglas de la escena están en metros.
         </span>
       </div>
 
       <p className="text-xs text-neutral-500 dark:text-neutral-400">
-        Las flechas de velocidad están a la escala de las reglas: terminan donde estaría el cuerpo 1 s después si siguiera
-        con esa velocidad (1 m/s ↔ 1 m).
+        Las flechas están a la escala de las reglas. La de velocidad termina donde estaría el cuerpo 1 s después si siguiera
+        con esa velocidad (1 m/s ↔ 1 m), y la de aceleración mide lo que cambia la velocidad en 1 s (1 m/s² ↔ 1 m).
       </p>
 
-      <label className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-300">
-        <input
-          type="checkbox"
-          checked={componentes}
-          onChange={(e) => setComponentes(e.target.checked)}
-          className="h-4 w-4 accent-sky-600"
-        />
-        Mostrar las componentes de la velocidad
-      </label>
-      {componentes && (
-        <p className="-mt-3 text-xs text-neutral-500 dark:text-neutral-400">
-          Las de la velocidad inicial se pueden arrastrar, cada una sobre su eje.
-        </p>
-      )}
+      <p className="rounded-md bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+        Tocá un cuerpo para editar sus tramos y elegir qué flechas mostrar, o tocá su recorrido para ver sus puntos más
+        importantes.
+      </p>
     </div>
   )
+
+  const panel =
+    enPanel && seleccion.tipo === 'cuerpo' ? (
+      <PanelCuerpo
+        key={enPanel.id}
+        nombre={enPanel.nombre}
+        colores={enPanel.colores}
+        planilla={enPanel.planilla}
+        resolucion={enPanel.resolucion}
+        unidades={unidades}
+        celdasConProblema={new Set(enPanel.resolucion.problemas.flatMap(celdasDeProblema))}
+        avisos={
+          bajoElPiso && (
+            <p className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900/50 dark:text-neutral-300">
+              La trayectoria pasa por debajo del piso. Si el movimiento tiene que terminar al llegar al piso, fijá{' '}
+              <i>y</i> = 0 al final del último tramo.
+            </p>
+          )
+        }
+        visibles={vistaDe(enPanel.id)}
+        puedeQuitarse={variosCuerpos}
+        onVisibles={(cambio) => cambiarVisibles(enPanel.id, cambio)}
+        onCambiar={(celda, valor, clave) => cambiarCelda(enPanel.id, celda, valor, clave)}
+        onAgregarTramo={() => agregarTramo(enPanel.id)}
+        onQuitarTramo={(k) => quitarTramo(enPanel.id, k)}
+        onRaiz={(k, i) => elegirRaiz(enPanel.id, k, i)}
+        onQuitar={() => quitarCuerpo(enPanel.id)}
+        onVolver={volver}
+      />
+    ) : enPanel && seleccion.tipo === 'recorrido' && enPanel.movimiento ? (
+      <PanelRecorrido
+        key={enPanel.id}
+        nombre={enPanel.nombre}
+        colores={enPanel.colores}
+        movimiento={enPanel.movimiento}
+        unidades={unidades}
+        destacados={vistaDe(enPanel.id).destacados}
+        conExtremos={vistaDe(enPanel.id).extremos}
+        onDestacar={(clave, destacado) => destacar(enPanel.id, clave, destacado)}
+        onExtremos={(extremos) => cambiarVisibles(enPanel.id, { extremos })}
+        onIrA={reloj.irA}
+        onVolver={volver}
+      />
+    ) : (
+      panelGeneral
+    )
 
   // --- Charts -------------------------------------------------------------------
 
@@ -409,14 +519,14 @@ export default function PlanoVerticalSimulation() {
 
   const notacion: Notacion = { nTramos: seleccionado.planilla.tramos.length, conEje: true }
   const nombreSeleccionado = variosCuerpos ? ` del cuerpo ${seleccionado.nombre}` : ''
-  const bajoElPiso = seleccionado.movimiento && seleccionado.movimiento.extremos('y')[0] < -1e-9
 
   return (
     <div className="space-y-6">
       <div>
         <p className="text-sm text-neutral-600 dark:text-neutral-400">
           Vista de costado, con el piso en y = 0 · arrastrá el punto hueco para cambiar la posición inicial y la punta de
-          la flecha para cambiar la velocidad inicial · tocá un cuerpo para editar sus datos
+          la flecha para cambiar la velocidad inicial · tocá un cuerpo para editar sus tramos, o su recorrido para ver
+          sus puntos más importantes
         </p>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500 dark:text-neutral-400">
           <span className="flex items-center gap-1.5">
@@ -435,17 +545,17 @@ export default function PlanoVerticalSimulation() {
             ariaLabel={`Vista de costado con ${cuerpos.length === 1 ? 'un cuerpo' : `${cuerpos.length} cuerpos`} en movimiento`}
             panel={panel}
             superpuesto={<Lecturas lecturas={lecturas} />}
-            ayuda="Ctrl+Z deshace y Ctrl+Y rehace"
+            ayuda="Ctrl+Z deshace y Ctrl+Y rehace · Esc vuelve al panel general"
+            onFondo={volver}
           >
             <EscenaPlano
               cuerpos={enPlano}
               t={t}
-              pixelesPorAceleracion={aMaxima > 0 ? FLECHA_A_MAXIMA / aMaxima : 0}
-              componentes={componentes}
               onMoverInicio={(id, p) => cambiarInicio(id, ['x', 'y'], p, 'arrastre-inicio')}
               onMoverVelocidad={(id, v) => cambiarInicio(id, ['vx', 'vy'], v, 'arrastre-velocidad')}
               onMoverComponente={cambiarComponente}
-              onSeleccionar={setSeleccionadoId}
+              onSeleccionar={(id) => abrirPanel('cuerpo', id)}
+              onTocarRecorrido={(id) => abrirPanel('recorrido', id)}
             />
           </Escena>
         </div>
@@ -458,32 +568,6 @@ export default function PlanoVerticalSimulation() {
           tLatex={`t = ${conUnidad(t, 'time', 3)}`}
         />
       </div>
-
-      <CajaDatos
-        ejes={EJES}
-        nombre={nombreSeleccionado}
-        planilla={seleccionado.planilla}
-        resolucion={seleccionado.resolucion}
-        unidades={unidades}
-        pestanias={
-          variosCuerpos && (
-            <PestaniasCuerpos cuerpos={resueltos} seleccionadoId={seleccionado.id} onSeleccionar={setSeleccionadoId} />
-          )
-        }
-        avisos={
-          bajoElPiso && (
-            <p className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900/50 dark:text-neutral-300">
-              La trayectoria pasa por debajo del piso. Si el movimiento tiene que terminar al llegar al piso, fijá{' '}
-              <i>y</i> = 0 al final del último tramo.
-            </p>
-          )
-        }
-        onUnidad={(clase, unidad) => setUnidades({ ...unidades, [clase]: unidad })}
-        onCambiar={(celda, valor, clave) => cambiarCelda(seleccionado.id, celda, valor, clave)}
-        onAgregarTramo={() => agregarTramo(seleccionado.id)}
-        onQuitarTramo={(k) => quitarTramo(seleccionado.id, k)}
-        onRaiz={(k, i) => elegirRaiz(seleccionado.id, k, i)}
-      />
 
       <div className={CAJA}>
         <h2 className={ROTULO}>Gráficos</h2>

@@ -47,6 +47,14 @@ export function simbolosQueFaltan(resolucion: Resolucion, notacion: Notacion): s
   ]
 }
 
+/**
+ * Rounding noise to zero (a body that lands where it started ends at
+ * y = −1.4·10⁻¹⁴, not 0): for values shown, never for computing.
+ */
+export function sinRuido(v: number): number {
+  return Math.abs(v) < 1e-9 ? 0 : v
+}
+
 const SUBINDICES = '₀₁₂₃₄₅₆₇₈₉'
 
 /** Plain-text subscript of instant i ("₀", "₁"… or "f" with a single segment), for SVG labels. */
@@ -56,4 +64,49 @@ export function subindiceTexto(i: number, nTramos: number): string {
     .split('')
     .map((d) => SUBINDICES[Number(d)])
     .join('')
+}
+
+/** What the scene shows of a body, set from its side panel. Not part of undo: it's how you look, not the problem. */
+export interface Visibles {
+  /** Velocity arrow at the clock's time. */
+  velocidad: boolean
+  /** Launch arrow v₀ (draggable when its components are data). */
+  velocidadInicial: boolean
+  /** Dashed x and y components of both velocity arrows. */
+  componentes: boolean
+  aceleracion: boolean
+  /** Local maxima and minima of the height, as dots with their coordinates on hover. */
+  extremos: boolean
+  /** Instants of the path marked with their coordinates (see PanelRecorrido): 'instante-<i>'. */
+  destacados: string[]
+}
+
+export const VISIBLES_INICIALES: Visibles = {
+  velocidad: true,
+  velocidadInicial: true,
+  componentes: false,
+  aceleracion: true,
+  extremos: false,
+  destacados: [],
+}
+
+export interface PuntoDelRecorrido {
+  /** Key in Visibles.destacados. */
+  clave: string
+  titulo: string
+  /** LaTeX symbol of its time (t_0, t_1, t_f…). */
+  simboloT: string
+  t: number
+}
+
+/** The instants of a path, in time order: the start, the end of each segment and the end. */
+export function puntosDelRecorrido(m: Movimiento): PuntoDelRecorrido[] {
+  const n = m.tramos.length
+  const sub = (i: number) => (n === 1 ? (i === 0 ? '0' : 'f') : String(i))
+  return [m.t0, ...m.tramos.map((tr) => tr.tf)].map((t, i) => ({
+    clave: `instante-${i}`,
+    titulo: i === 0 ? 'Inicio' : i === n ? 'Final' : `Fin del tramo ${i}`,
+    simboloT: `t_{${sub(i)}}`,
+    t,
+  }))
 }
